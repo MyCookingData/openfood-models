@@ -81,6 +81,7 @@ class ProductModel {
   final bool isAvailable; 
   final String? linkedInventoryItemId; // Si le produit entier dépend d'un seul item (ex: Coca Cola)
   final List<ProductModifierGroup> modifierGroups; // Les options pour les menus
+  final int? sortOrder;
 
   ProductModel({
     required this.id,
@@ -96,6 +97,7 @@ class ProductModel {
     this.isAvailable = true,
     this.linkedInventoryItemId,
     this.modifierGroups = const [],
+    this.sortOrder,
   });
 
   Map<String, dynamic> toJson() => {
@@ -112,6 +114,7 @@ class ProductModel {
     'isAvailable': isAvailable,
     'linkedInventoryItemId': linkedInventoryItemId,
     'modifierGroups': modifierGroups.map((e) => e.toJson()).toList(),
+    if (sortOrder != null) 'sortOrder': sortOrder,
   };
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -159,6 +162,7 @@ class ProductModel {
       isAvailable: json['isAvailable'] ?? true,
       linkedInventoryItemId: json['linkedInventoryItemId'],
       modifierGroups: mGroups,
+      sortOrder: (json['sortOrder'] as num?)?.toInt() ?? (json['order'] as num?)?.toInt(),
     );
   }
 }

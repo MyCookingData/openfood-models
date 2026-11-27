@@ -15,6 +15,7 @@ class RestaurantModel {
   final String? stripeAccountId;
   final Map<String, dynamic>? openingHours;
   final double? startingPrice;
+  final List<String> categoryOrder;
 
   RestaurantModel({
     required this.id,
@@ -33,6 +34,7 @@ class RestaurantModel {
     this.stripeAccountId,
     this.openingHours,
     this.startingPrice,
+    this.categoryOrder = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -52,6 +54,7 @@ class RestaurantModel {
     'stripeAccountId': stripeAccountId,
     'openingHours': openingHours,
     'startingPrice': startingPrice,
+    'categoryOrder': categoryOrder,
   };
 
   factory RestaurantModel.fromJson(Map<String, dynamic> json) {
@@ -63,6 +66,14 @@ class RestaurantModel {
       final cleaned = rawStartingPrice.replaceAll('€', '').replaceAll(' ', '').replaceAll(',', '.').trim();
       parsedStartingPrice = double.tryParse(cleaned);
     }
+
+    final rawCategoryOrder = json['categoryOrder'];
+    final List<String> parsedCategoryOrder = rawCategoryOrder is List
+        ? rawCategoryOrder
+            .map((e) => e?.toString().trim() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : const [];
 
     return RestaurantModel(
       id: json['id'] ?? '',
@@ -81,6 +92,7 @@ class RestaurantModel {
       stripeAccountId: json['stripeAccountId'],
       openingHours: json['openingHours'] != null ? Map<String, dynamic>.from(json['openingHours']) : null,
       startingPrice: parsedStartingPrice,
+      categoryOrder: parsedCategoryOrder,
     );
   }
 }
