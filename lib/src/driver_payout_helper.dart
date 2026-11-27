@@ -96,8 +96,7 @@ class _PeriodAccumulator {
 
 /// Shared driver payout calculations, period/driver aggregations, and CSV exports.
 class DriverPayoutHelper {
-  static const double defaultBaseFee = 2.50;
-  static const double defaultCommissionRate = 0.10;
+  static const double defaultFallbackDeliveryFee = 2.50;
   static final RegExp stripeAccountIdRegex = RegExp(r'^acct_[A-Za-z0-9]+$');
 
   /// Validates whether [value] looks like a Stripe Connect account ID (`acct_...`).
@@ -123,27 +122,25 @@ class DriverPayoutHelper {
 
   static double roundCurrency(double value) => (value * 100).round() / 100.0;
 
+  /// Returns 100% of the order's delivery fee, or [fallbackFee] for legacy orders missing `deliveryFee`.
   static double calculatePayout(
-    double orderTotalAmount, {
-    double baseFee = defaultBaseFee,
-    double commissionRate = defaultCommissionRate,
+    double? deliveryFee, {
+    double fallbackFee = defaultFallbackDeliveryFee,
   }) {
-    return roundCurrency(baseFee + (orderTotalAmount * commissionRate));
+    if (deliveryFee == null || deliveryFee.isNaN || deliveryFee.isInfinite) {
+      return roundCurrency(math.max(0.0, fallbackFee));
+    }
+    return roundCurrency(math.max(0.0, deliveryFee));
   }
 
   static double resolveOrderPayout(
     OrderModel order, {
-    double baseFee = defaultBaseFee,
-    double commissionRate = defaultCommissionRate,
+    double fallbackFee = defaultFallbackDeliveryFee,
   }) {
     if (order.driverPayout != null) {
-      return roundCurrency(order.driverPayout!);
+      return roundCurrency(math.max(0.0, order.driverPayout!));
     }
-    return calculatePayout(
-      order.totalAmount,
-      baseFee: baseFee,
-      commissionRate: commissionRate,
-    );
+    return calculatePayout(order.deliveryFee, fallbackFee: fallbackFee);
   }
 
   /// An order counts toward driver payouts when assigned to a driver and delivered (`status == 3`).
@@ -186,8 +183,7 @@ class DriverPayoutHelper {
   static List<DriverSummaryRow> buildDriverSummaries(
     Iterable<OrderModel> orders, {
     Map<String, Map<String, dynamic>> driverProfiles = const {},
-    double baseFee = defaultBaseFee,
-    double commissionRate = defaultCommissionRate,
+    double fallbackFee = defaultFallbackDeliveryFee,
   }) {
     final Map<String, _DriverAccumulator> accByDriver = {};
 
@@ -210,8 +206,7 @@ class DriverPayoutHelper {
       } else if (order.status == 3) {
         final payout = resolveOrderPayout(
           order,
-          baseFee: baseFee,
-          commissionRate: commissionRate,
+          fallbackFee: fallbackFee,
         );
         acc.deliveredOrders.add(order);
         acc.totalOrderVolume += order.totalAmount;
@@ -273,8 +268,7 @@ class DriverPayoutHelper {
   static List<PeriodSummaryRow> buildPeriodSummaries(
     Iterable<OrderModel> orders, {
     required PayoutPeriodGranularity granularity,
-    double baseFee = defaultBaseFee,
-    double commissionRate = defaultCommissionRate,
+    double fallbackFee = defaultFallbackDeliveryFee,
   }) {
     final Map<String, _PeriodAccumulator> accByPeriod = {};
 
@@ -294,8 +288,7 @@ class DriverPayoutHelper {
 
       final payout = resolveOrderPayout(
         order,
-        baseFee: baseFee,
-        commissionRate: commissionRate,
+        fallbackFee: fallbackFee,
       );
       acc.activeDrivers.add(order.driverId!.trim());
       acc.deliveredOrdersCount += 1;
@@ -382,8 +375,7 @@ class DriverPayoutHelper {
   static String generateOrdersCsv(
     List<OrderModel> deliveredOrders, {
     Map<String, Map<String, dynamic>> driverProfiles = const {},
-    double baseFee = defaultBaseFee,
-    double commissionRate = defaultCommissionRate,
+    double fallbackFee = defaultFallbackDeliveryFee,
   }) {
     final sorted = List<OrderModel>.from(deliveredOrders)
       ..sort((a, b) => effectiveOrderDate(b).compareTo(effectiveOrderDate(a)));
@@ -402,8 +394,7 @@ class DriverPayoutHelper {
       );
       final payout = resolveOrderPayout(
         order,
-        baseFee: baseFee,
-        commissionRate: commissionRate,
+        fallbackFee: fallbackFee,
       );
       final shortId = order.id.length > 8 ? order.id.substring(0, 8).toUpperCase() : order.id.toUpperCase();
       final paidDateStr = order.driverPaidAt != null
