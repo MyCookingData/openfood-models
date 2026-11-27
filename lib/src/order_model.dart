@@ -23,6 +23,10 @@ class OrderModel {
   final String? promoCodeId;
   final double? discountAmount;
   final String? paymentStatus;
+  final double? driverPayout;
+  final bool driverPaid;
+  final DateTime? driverPaidAt;
+  final DateTime? pickedUpAt;
 
   OrderModel({
     required this.id,
@@ -47,6 +51,10 @@ class OrderModel {
     this.promoCodeId,
     this.discountAmount,
     this.paymentStatus,
+    this.driverPayout,
+    this.driverPaid = false,
+    this.driverPaidAt,
+    this.pickedUpAt,
   });
 
   Map<String, dynamic> toMap() {
@@ -72,6 +80,10 @@ class OrderModel {
       'promoCodeId': promoCodeId,
       'discountAmount': discountAmount,
       'paymentStatus': paymentStatus,
+      if (driverPayout != null) 'driverPayout': driverPayout,
+      'driverPaid': driverPaid,
+      'driverPaidAt': driverPaidAt != null ? Timestamp.fromDate(driverPaidAt!) : null,
+      'pickedUpAt': pickedUpAt != null ? Timestamp.fromDate(pickedUpAt!) : null,
     };
   }
 
@@ -85,14 +97,14 @@ class OrderModel {
       status: data['status'] ?? 0,
       totalAmount: (data['totalAmount'] ?? 0).toDouble(),
       items: List<Map<String, dynamic>>.from(data['items'] ?? []),
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       deliveryAddress: data['deliveryAddress'],
       customerName: data['customerName'],
       customerPhone: data['customerPhone'],
-      deliveredAt: data['deliveredAt'] != null ? (data['deliveredAt'] as Timestamp).toDate() : null,
+      deliveredAt: data['deliveredAt'] is Timestamp ? (data['deliveredAt'] as Timestamp).toDate() : null,
       customerLat: (data['customerLat'] as num?)?.toDouble(),
       customerLng: (data['customerLng'] as num?)?.toDouble(),
-      driverId: data['driverId'],
+      driverId: data['driverId'] ?? data['livreurId'],
       driverName: data['driverName'],
       driverPhone: data['driverPhone'],
       prepTimeMinutes: data['prepTimeMinutes'] as int?,
@@ -100,6 +112,10 @@ class OrderModel {
       promoCodeId: data['promoCodeId'],
       discountAmount: (data['discountAmount'] as num?)?.toDouble(),
       paymentStatus: data['paymentStatus'],
+      driverPayout: (data['driverPayout'] as num?)?.toDouble(),
+      driverPaid: data['driverPaid'] == true,
+      driverPaidAt: data['driverPaidAt'] is Timestamp ? (data['driverPaidAt'] as Timestamp).toDate() : null,
+      pickedUpAt: data['pickedUpAt'] is Timestamp ? (data['pickedUpAt'] as Timestamp).toDate() : null,
     );
   }
 }
