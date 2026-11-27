@@ -8,6 +8,7 @@ class DriverSummaryRow {
   final String driverName;
   final String driverPhone;
   final String? vehicleType;
+  final String? stripeAccountId;
   final int deliveredOrdersCount;
   final int inProgressOrdersCount;
   final double totalOrderVolume;
@@ -22,6 +23,7 @@ class DriverSummaryRow {
     required this.driverName,
     required this.driverPhone,
     this.vehicleType,
+    this.stripeAccountId,
     required this.deliveredOrdersCount,
     required this.inProgressOrdersCount,
     required this.totalOrderVolume,
@@ -96,6 +98,13 @@ class _PeriodAccumulator {
 class DriverPayoutHelper {
   static const double defaultBaseFee = 2.50;
   static const double defaultCommissionRate = 0.10;
+  static final RegExp stripeAccountIdRegex = RegExp(r'^acct_[A-Za-z0-9]+$');
+
+  /// Validates whether [value] looks like a Stripe Connect account ID (`acct_...`).
+  static bool isValidStripeAccountId(String? value) {
+    if (value == null) return false;
+    return stripeAccountIdRegex.hasMatch(value.trim());
+  }
 
   static const List<String> frenchMonthNames = [
     'Janvier',
@@ -223,6 +232,7 @@ class DriverPayoutHelper {
       final paid = roundCurrency(acc.paidAmount);
       final unpaid = roundCurrency(due - paid);
       final vehicle = driverProfiles[acc.driverId]?['vehicleType']?.toString().trim();
+      final stripeAcc = driverProfiles[acc.driverId]?['stripeAccountId']?.toString().trim();
 
       return DriverSummaryRow(
         driverId: acc.driverId,
@@ -237,6 +247,7 @@ class DriverPayoutHelper {
           fallbackOrderPhone: acc.fallbackPhone,
         ),
         vehicleType: (vehicle != null && vehicle.isNotEmpty) ? vehicle : null,
+        stripeAccountId: (stripeAcc != null && stripeAcc.isNotEmpty) ? stripeAcc : null,
         deliveredOrdersCount: acc.deliveredOrders.length,
         inProgressOrdersCount: acc.inProgressOrdersCount,
         totalOrderVolume: roundCurrency(acc.totalOrderVolume),

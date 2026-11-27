@@ -27,6 +27,13 @@ class OrderModel {
   final bool driverPaid;
   final DateTime? driverPaidAt;
   final DateTime? pickedUpAt;
+  final double? subtotalAmount;
+  final double? deliveryFee;
+  final double? managementFee;
+  final double? smallOrderFee;
+  final double? restaurantAmount;
+  final String? restaurantStripeAccountId;
+  final String? driverStripeTransferId;
 
   OrderModel({
     required this.id,
@@ -55,6 +62,13 @@ class OrderModel {
     this.driverPaid = false,
     this.driverPaidAt,
     this.pickedUpAt,
+    this.subtotalAmount,
+    this.deliveryFee,
+    this.managementFee,
+    this.smallOrderFee,
+    this.restaurantAmount,
+    this.restaurantStripeAccountId,
+    this.driverStripeTransferId,
   });
 
   Map<String, dynamic> toMap() {
@@ -84,6 +98,13 @@ class OrderModel {
       'driverPaid': driverPaid,
       'driverPaidAt': driverPaidAt != null ? Timestamp.fromDate(driverPaidAt!) : null,
       'pickedUpAt': pickedUpAt != null ? Timestamp.fromDate(pickedUpAt!) : null,
+      if (subtotalAmount != null) 'subtotalAmount': subtotalAmount,
+      if (deliveryFee != null) 'deliveryFee': deliveryFee,
+      if (managementFee != null) 'managementFee': managementFee,
+      if (smallOrderFee != null) 'smallOrderFee': smallOrderFee,
+      if (restaurantAmount != null) 'restaurantAmount': restaurantAmount,
+      if (restaurantStripeAccountId != null) 'restaurantStripeAccountId': restaurantStripeAccountId,
+      if (driverStripeTransferId != null) 'driverStripeTransferId': driverStripeTransferId,
     };
   }
 
@@ -116,6 +137,13 @@ class OrderModel {
       driverPaid: data['driverPaid'] == true,
       driverPaidAt: data['driverPaidAt'] is Timestamp ? (data['driverPaidAt'] as Timestamp).toDate() : null,
       pickedUpAt: data['pickedUpAt'] is Timestamp ? (data['pickedUpAt'] as Timestamp).toDate() : null,
+      subtotalAmount: (data['subtotalAmount'] as num?)?.toDouble(),
+      deliveryFee: (data['deliveryFee'] as num?)?.toDouble(),
+      managementFee: (data['managementFee'] as num?)?.toDouble(),
+      smallOrderFee: (data['smallOrderFee'] as num?)?.toDouble(),
+      restaurantAmount: (data['restaurantAmount'] as num?)?.toDouble(),
+      restaurantStripeAccountId: data['restaurantStripeAccountId']?.toString(),
+      driverStripeTransferId: data['driverStripeTransferId']?.toString(),
     );
   }
 }

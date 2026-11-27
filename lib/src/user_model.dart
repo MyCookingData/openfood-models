@@ -5,6 +5,7 @@ class UserModel {
   final String role; // "admin", "restaurant_owner", "customer", "livreur"
   final String? restaurantId;
   final String? phone;
+  final String? stripeAccountId;
   final DateTime createdAt;
   final bool isActive;
 
@@ -15,6 +16,7 @@ class UserModel {
     required this.role,
     this.restaurantId,
     this.phone,
+    this.stripeAccountId,
     required this.createdAt,
     this.isActive = true,
   });
@@ -26,6 +28,7 @@ class UserModel {
     'role': role,
     'restaurantId': restaurantId,
     'phone': phone,
+    if (stripeAccountId != null) 'stripeAccountId': stripeAccountId,
     'createdAt': createdAt.toIso8601String(),
     'isActive': isActive,
   };
@@ -48,6 +51,7 @@ class UserModel {
       role: json['role'] ?? 'customer',
       restaurantId: json['restaurantId'],
       phone: json['phone'],
+      stripeAccountId: json['stripeAccountId']?.toString(),
       createdAt: parsedDate,
       isActive: json['isActive'] ?? true,
     );
