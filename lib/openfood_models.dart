@@ -15,3 +15,4 @@ export 'src/user_model.dart';
 export 'src/opening_hours.dart';
 export 'src/menu_order_helper.dart';
 export 'src/driver_payout_helper.dart';
+export 'src/restaurant_fee_share_helper.dart';

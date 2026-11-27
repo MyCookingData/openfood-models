@@ -1,3 +1,5 @@
+import 'restaurant_fee_share_helper.dart';
+
 class RestaurantModel {
   final String id;
   final String name;
@@ -16,6 +18,11 @@ class RestaurantModel {
   final Map<String, dynamic>? openingHours;
   final double? startingPrice;
   final List<String> categoryOrder;
+  final String feeShareMode;
+  final double platformCommissionPercent;
+  final double platformCommissionFixed;
+  final String stripeFeeMode;
+  final bool restaurantReceivesDeliveryFee;
 
   RestaurantModel({
     required this.id,
@@ -35,7 +42,20 @@ class RestaurantModel {
     this.openingHours,
     this.startingPrice,
     this.categoryOrder = const [],
+    this.feeShareMode = FeeShareModes.foodOnly,
+    this.platformCommissionPercent = 0.0,
+    this.platformCommissionFixed = 0.0,
+    this.stripeFeeMode = StripeFeeModes.platform,
+    this.restaurantReceivesDeliveryFee = false,
   });
+
+  RestaurantFeeShareRule get feeShareRule => RestaurantFeeShareRule(
+        feeShareMode: feeShareMode,
+        platformCommissionPercent: platformCommissionPercent,
+        platformCommissionFixed: platformCommissionFixed,
+        stripeFeeMode: stripeFeeMode,
+        restaurantReceivesDeliveryFee: restaurantReceivesDeliveryFee,
+      );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -55,6 +75,11 @@ class RestaurantModel {
     'openingHours': openingHours,
     'startingPrice': startingPrice,
     'categoryOrder': categoryOrder,
+    'feeShareMode': RestaurantFeeShareRule.normalizeMode(feeShareMode),
+    'platformCommissionPercent': RestaurantFeeShareRule.sanitizePercent(platformCommissionPercent),
+    'platformCommissionFixed': RestaurantFeeShareRule.sanitizeFixed(platformCommissionFixed),
+    'stripeFeeMode': RestaurantFeeShareRule.normalizeStripeFeeMode(stripeFeeMode),
+    'restaurantReceivesDeliveryFee': restaurantReceivesDeliveryFee,
   };
 
   factory RestaurantModel.fromJson(Map<String, dynamic> json) {
@@ -75,6 +100,12 @@ class RestaurantModel {
             .toList()
         : const [];
 
+    num? parseNumField(dynamic raw) {
+      if (raw is num) return raw;
+      if (raw is String) return double.tryParse(raw.replaceAll(',', '.').trim());
+      return null;
+    }
+
     return RestaurantModel(
       id: json['id'] ?? '',
       name: json['name'] ?? 'Restaurant Inconnu',
@@ -93,6 +124,11 @@ class RestaurantModel {
       openingHours: json['openingHours'] != null ? Map<String, dynamic>.from(json['openingHours']) : null,
       startingPrice: parsedStartingPrice,
       categoryOrder: parsedCategoryOrder,
+      feeShareMode: RestaurantFeeShareRule.normalizeMode(json['feeShareMode']?.toString()),
+      platformCommissionPercent: RestaurantFeeShareRule.sanitizePercent(parseNumField(json['platformCommissionPercent'])),
+      platformCommissionFixed: RestaurantFeeShareRule.sanitizeFixed(parseNumField(json['platformCommissionFixed'])),
+      stripeFeeMode: RestaurantFeeShareRule.normalizeStripeFeeMode(json['stripeFeeMode']?.toString()),
+      restaurantReceivesDeliveryFee: json['restaurantReceivesDeliveryFee'] == true,
     );
   }
 }

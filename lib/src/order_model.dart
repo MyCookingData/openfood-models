@@ -34,6 +34,8 @@ class OrderModel {
   final double? restaurantAmount;
   final String? restaurantStripeAccountId;
   final String? driverStripeTransferId;
+  final double? platformShareAmount;
+  final String? feeShareMode;
 
   OrderModel({
     required this.id,
@@ -69,6 +71,8 @@ class OrderModel {
     this.restaurantAmount,
     this.restaurantStripeAccountId,
     this.driverStripeTransferId,
+    this.platformShareAmount,
+    this.feeShareMode,
   });
 
   Map<String, dynamic> toMap() {
@@ -105,6 +109,8 @@ class OrderModel {
       if (restaurantAmount != null) 'restaurantAmount': restaurantAmount,
       if (restaurantStripeAccountId != null) 'restaurantStripeAccountId': restaurantStripeAccountId,
       if (driverStripeTransferId != null) 'driverStripeTransferId': driverStripeTransferId,
+      if (platformShareAmount != null) 'platformShareAmount': platformShareAmount,
+      if (feeShareMode != null) 'feeShareMode': feeShareMode,
     };
   }
 
@@ -144,6 +150,8 @@ class OrderModel {
       restaurantAmount: (data['restaurantAmount'] as num?)?.toDouble(),
       restaurantStripeAccountId: data['restaurantStripeAccountId']?.toString(),
       driverStripeTransferId: data['driverStripeTransferId']?.toString(),
+      platformShareAmount: (data['platformShareAmount'] as num?)?.toDouble(),
+      feeShareMode: data['feeShareMode']?.toString(),
     );
   }
 }
