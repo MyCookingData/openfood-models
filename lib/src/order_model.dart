@@ -40,6 +40,12 @@ class OrderModel {
   final String? invoiceNumber;
   final DateTime? confirmationEmailSentAt;
   final DateTime? invoiceEmailSentAt;
+  final bool restaurantPaid;
+  final DateTime? restaurantPaidAt;
+  final String? restaurantStripeTransferId;
+  final String? restaurantTransferStatus;
+  final String? driverTransferStatus;
+  final String? stripeConnectMode;
 
   OrderModel({
     required this.id,
@@ -81,7 +87,21 @@ class OrderModel {
     this.invoiceNumber,
     this.confirmationEmailSentAt,
     this.invoiceEmailSentAt,
+    this.restaurantPaid = false,
+    this.restaurantPaidAt,
+    this.restaurantStripeTransferId,
+    this.restaurantTransferStatus,
+    this.driverTransferStatus,
+    this.stripeConnectMode,
   });
+
+  DateTime get restaurantTransferEligibleAt => (deliveredAt ?? createdAt).add(const Duration(days: 5));
+
+  bool get isRestaurantTransferDue =>
+      status == 3 &&
+      !restaurantPaid &&
+      (restaurantStripeTransferId == null || restaurantStripeTransferId!.isEmpty) &&
+      DateTime.now().isAfter(restaurantTransferEligibleAt);
 
   String get shortOrderNumber {
     final clean = id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
@@ -145,6 +165,15 @@ class OrderModel {
         'confirmationEmailSentAt': Timestamp.fromDate(confirmationEmailSentAt!),
       if (invoiceEmailSentAt != null)
         'invoiceEmailSentAt': Timestamp.fromDate(invoiceEmailSentAt!),
+      if (restaurantPaid) 'restaurantPaid': restaurantPaid,
+      if (restaurantPaidAt != null)
+        'restaurantPaidAt': Timestamp.fromDate(restaurantPaidAt!),
+      if (restaurantStripeTransferId != null)
+        'restaurantStripeTransferId': restaurantStripeTransferId,
+      if (restaurantTransferStatus != null)
+        'restaurantTransferStatus': restaurantTransferStatus,
+      if (driverTransferStatus != null) 'driverTransferStatus': driverTransferStatus,
+      if (stripeConnectMode != null) 'stripeConnectMode': stripeConnectMode,
     };
   }
 
@@ -196,6 +225,12 @@ class OrderModel {
       invoiceNumber: data['invoiceNumber']?.toString(),
       confirmationEmailSentAt: _parseOptionalDate(data['confirmationEmailSentAt']),
       invoiceEmailSentAt: _parseOptionalDate(data['invoiceEmailSentAt']),
+      restaurantPaid: data['restaurantPaid'] == true,
+      restaurantPaidAt: _parseOptionalDate(data['restaurantPaidAt']),
+      restaurantStripeTransferId: data['restaurantStripeTransferId']?.toString(),
+      restaurantTransferStatus: data['restaurantTransferStatus']?.toString(),
+      driverTransferStatus: data['driverTransferStatus']?.toString(),
+      stripeConnectMode: data['stripeConnectMode']?.toString(),
     );
   }
 }
