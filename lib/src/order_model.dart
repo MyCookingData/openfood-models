@@ -36,6 +36,10 @@ class OrderModel {
   final String? driverStripeTransferId;
   final double? platformShareAmount;
   final String? feeShareMode;
+  final String? customerEmail;
+  final String? invoiceNumber;
+  final DateTime? confirmationEmailSentAt;
+  final DateTime? invoiceEmailSentAt;
 
   OrderModel({
     required this.id,
@@ -73,7 +77,31 @@ class OrderModel {
     this.driverStripeTransferId,
     this.platformShareAmount,
     this.feeShareMode,
+    this.customerEmail,
+    this.invoiceNumber,
+    this.confirmationEmailSentAt,
+    this.invoiceEmailSentAt,
   });
+
+  String get shortOrderNumber {
+    final clean = id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
+    if (clean.length >= 8) {
+      return clean.substring(0, 8).toUpperCase();
+    }
+    return id.isNotEmpty ? id.toUpperCase() : 'NOUVELLE';
+  }
+
+  String get displayInvoiceNumber {
+    final existing = invoiceNumber?.trim() ?? '';
+    if (existing.isNotEmpty) return existing;
+    final utc = createdAt.toUtc();
+    final y = utc.year.toString().padLeft(4, '0');
+    final m = utc.month.toString().padLeft(2, '0');
+    final d = utc.day.toString().padLeft(2, '0');
+    final clean = id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    final suffix = clean.length >= 6 ? clean.substring(0, 6) : clean.padRight(6, '0');
+    return 'FAC-$y$m$d-$suffix';
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -111,7 +139,19 @@ class OrderModel {
       if (driverStripeTransferId != null) 'driverStripeTransferId': driverStripeTransferId,
       if (platformShareAmount != null) 'platformShareAmount': platformShareAmount,
       if (feeShareMode != null) 'feeShareMode': feeShareMode,
+      if (customerEmail != null) 'customerEmail': customerEmail,
+      if (invoiceNumber != null) 'invoiceNumber': invoiceNumber,
+      if (confirmationEmailSentAt != null)
+        'confirmationEmailSentAt': Timestamp.fromDate(confirmationEmailSentAt!),
+      if (invoiceEmailSentAt != null)
+        'invoiceEmailSentAt': Timestamp.fromDate(invoiceEmailSentAt!),
     };
+  }
+
+  static DateTime? _parseOptionalDate(dynamic raw) {
+    if (raw is Timestamp) return raw.toDate();
+    if (raw is String && raw.isNotEmpty) return DateTime.tryParse(raw);
+    return null;
   }
 
   factory OrderModel.fromFirestore(DocumentSnapshot doc) {
@@ -128,7 +168,7 @@ class OrderModel {
       deliveryAddress: data['deliveryAddress'],
       customerName: data['customerName'],
       customerPhone: data['customerPhone'],
-      deliveredAt: data['deliveredAt'] is Timestamp ? (data['deliveredAt'] as Timestamp).toDate() : null,
+      deliveredAt: _parseOptionalDate(data['deliveredAt']),
       customerLat: (data['customerLat'] as num?)?.toDouble(),
       customerLng: (data['customerLng'] as num?)?.toDouble(),
       driverId: data['driverId'] ?? data['livreurId'],
@@ -141,8 +181,8 @@ class OrderModel {
       paymentStatus: data['paymentStatus'],
       driverPayout: (data['driverPayout'] as num?)?.toDouble(),
       driverPaid: data['driverPaid'] == true,
-      driverPaidAt: data['driverPaidAt'] is Timestamp ? (data['driverPaidAt'] as Timestamp).toDate() : null,
-      pickedUpAt: data['pickedUpAt'] is Timestamp ? (data['pickedUpAt'] as Timestamp).toDate() : null,
+      driverPaidAt: _parseOptionalDate(data['driverPaidAt']),
+      pickedUpAt: _parseOptionalDate(data['pickedUpAt']),
       subtotalAmount: (data['subtotalAmount'] as num?)?.toDouble(),
       deliveryFee: (data['deliveryFee'] as num?)?.toDouble(),
       managementFee: (data['managementFee'] as num?)?.toDouble(),
@@ -152,6 +192,10 @@ class OrderModel {
       driverStripeTransferId: data['driverStripeTransferId']?.toString(),
       platformShareAmount: (data['platformShareAmount'] as num?)?.toDouble(),
       feeShareMode: data['feeShareMode']?.toString(),
+      customerEmail: data['customerEmail']?.toString(),
+      invoiceNumber: data['invoiceNumber']?.toString(),
+      confirmationEmailSentAt: _parseOptionalDate(data['confirmationEmailSentAt']),
+      invoiceEmailSentAt: _parseOptionalDate(data['invoiceEmailSentAt']),
     );
   }
 }
