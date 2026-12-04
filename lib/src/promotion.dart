@@ -24,6 +24,7 @@ class PromoCodeModel {
   final List<String>? applicableProductIds;
   final PromoTarget discountTarget;
   final PromoFundedBy fundedBy;
+  final String? restrictedEmail;
   final String? batchId;
   final DateTime createdAt;
 
@@ -49,9 +50,22 @@ class PromoCodeModel {
     this.applicableProductIds,
     this.discountTarget = PromoTarget.cart_subtotal,
     this.fundedBy = PromoFundedBy.shared,
+    this.restrictedEmail,
     this.batchId,
     DateTime? createdAt,
   }) : this.createdAt = createdAt ?? DateTime.now();
+
+  static String? normalizeEmail(String? raw) {
+    final cleaned = raw?.trim().toLowerCase() ?? '';
+    return cleaned.isEmpty ? null : cleaned;
+  }
+
+  /// Vérifie si le code promo est autorisé pour [candidateEmail] (true si aucune limite d'e-mail).
+  bool matchesEmail(String? candidateEmail) {
+    final required = normalizeEmail(restrictedEmail);
+    if (required == null) return true;
+    return normalizeEmail(candidateEmail) == required;
+  }
 
   /// Retourne le payeur effectif : une remise sur les frais de livraison est toujours financée par OpenFood.
   PromoFundedBy get effectiveFundedBy =>
@@ -79,6 +93,7 @@ class PromoCodeModel {
     'applicableProductIds': applicableProductIds,
     'discountTarget': discountTarget.name,
     'fundedBy': effectiveFundedBy.name,
+    'restrictedEmail': normalizeEmail(restrictedEmail),
     'batchId': batchId,
     'createdAt': createdAt.toIso8601String(),
   };
@@ -119,6 +134,7 @@ class PromoCodeModel {
         (e) => e.name == json['fundedBy'],
         orElse: () => PromoFundedBy.shared,
       ),
+      restrictedEmail: normalizeEmail(json['restrictedEmail']?.toString()),
       batchId: json['batchId'],
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt']) ?? DateTime.now()
