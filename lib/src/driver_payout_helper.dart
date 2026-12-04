@@ -133,14 +133,33 @@ class DriverPayoutHelper {
     return roundCurrency(math.max(0.0, deliveryFee));
   }
 
+  static bool isLegacyInflatedTenPercentPayout({
+    required double driverPayout,
+    required double baseDeliveryFee,
+    required double orderTotalAmount,
+  }) {
+    if (orderTotalAmount <= 0 || driverPayout <= baseDeliveryFee) return false;
+    final expectedInflated = roundCurrency(baseDeliveryFee + (orderTotalAmount * 0.10));
+    return (driverPayout - expectedInflated).abs() <= 0.02;
+  }
+
   static double resolveOrderPayout(
     OrderModel order, {
     double fallbackFee = defaultFallbackDeliveryFee,
   }) {
+    final double baseFee = calculatePayout(order.deliveryFee, fallbackFee: fallbackFee);
     if (order.driverPayout != null) {
+      if (!order.driverPaid &&
+          isLegacyInflatedTenPercentPayout(
+            driverPayout: order.driverPayout!,
+            baseDeliveryFee: baseFee,
+            orderTotalAmount: order.totalAmount,
+          )) {
+        return baseFee;
+      }
       return roundCurrency(math.max(0.0, order.driverPayout!));
     }
-    return calculatePayout(order.deliveryFee, fallbackFee: fallbackFee);
+    return baseFee;
   }
 
   /// An order counts toward driver payouts when assigned to a driver and delivered (`status == 3`).

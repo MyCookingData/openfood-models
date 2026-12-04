@@ -463,9 +463,15 @@ class TaxDeclarationHelper {
     } else {
       final double nonFoodRemainder = roundCurrency(math.max(0.0, order.totalAmount - foodNetTtc));
       final bool hasDriver = order.driverId?.trim().isNotEmpty == true;
-      if (hasDriver) {
-        final double inferredMgmt = roundCurrency(math.min(nonFoodRemainder, foodNetTtc * 0.05));
-        deliveryFeeTtc = roundCurrency(math.max(0.0, nonFoodRemainder - inferredMgmt));
+      final bool isDelivery = hasDriver ||
+          (order.deliveryAddress != null &&
+              order.deliveryAddress!.trim().isNotEmpty &&
+              order.deliveryAddress!.trim().toLowerCase() != 'à emporter');
+      if (isDelivery) {
+        final double inferredSmallOrder = (foodNetTtc > 0 && foodNetTtc < 15.0 && nonFoodRemainder >= 4.50) ? 2.00 : 0.0;
+        final double remainingAfterSmall = roundCurrency(math.max(0.0, nonFoodRemainder - inferredSmallOrder));
+        final double inferredMgmt = roundCurrency(math.min(remainingAfterSmall, foodNetTtc * 0.05));
+        deliveryFeeTtc = roundCurrency(math.max(0.0, remainingAfterSmall - inferredMgmt));
       } else {
         deliveryFeeTtc = 0.0;
       }
@@ -525,7 +531,10 @@ class TaxDeclarationHelper {
     }
 
     final double driverPayout = (order.driverId != null && order.driverId!.trim().isNotEmpty)
-        ? DriverPayoutHelper.resolveOrderPayout(order)
+        ? DriverPayoutHelper.resolveOrderPayout(
+            order,
+            fallbackFee: deliveryFeeTtc > 0 ? deliveryFeeTtc : DriverPayoutHelper.defaultFallbackDeliveryFee,
+          )
         : 0.0;
 
     final double platformVatRate =
