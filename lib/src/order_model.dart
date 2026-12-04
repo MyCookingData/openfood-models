@@ -46,6 +46,16 @@ class OrderModel {
   final String? restaurantTransferStatus;
   final String? driverTransferStatus;
   final String? stripeConnectMode;
+  final bool payoutHold;
+  final String? payoutHoldReason;
+  final DateTime? payoutHoldAt;
+  final double? refundedAmount;
+  final DateTime? refundedAt;
+  final String? stripeRefundId;
+  final double? restaurantReversedAmount;
+  final String? restaurantTransferReversalId;
+  final double? driverReversedAmount;
+  final String? driverTransferReversalId;
 
   OrderModel({
     required this.id,
@@ -93,6 +103,16 @@ class OrderModel {
     this.restaurantTransferStatus,
     this.driverTransferStatus,
     this.stripeConnectMode,
+    this.payoutHold = false,
+    this.payoutHoldReason,
+    this.payoutHoldAt,
+    this.refundedAmount,
+    this.refundedAt,
+    this.stripeRefundId,
+    this.restaurantReversedAmount,
+    this.restaurantTransferReversalId,
+    this.driverReversedAmount,
+    this.driverTransferReversalId,
   });
 
   DateTime get restaurantTransferEligibleAt => (deliveredAt ?? createdAt).add(const Duration(days: 5));
@@ -100,6 +120,8 @@ class OrderModel {
   bool get isRestaurantTransferDue =>
       status == 3 &&
       !restaurantPaid &&
+      !payoutHold &&
+      (refundedAmount == null || refundedAmount! <= 0) &&
       (restaurantStripeTransferId == null || restaurantStripeTransferId!.isEmpty) &&
       DateTime.now().isAfter(restaurantTransferEligibleAt);
 
@@ -174,6 +196,17 @@ class OrderModel {
         'restaurantTransferStatus': restaurantTransferStatus,
       if (driverTransferStatus != null) 'driverTransferStatus': driverTransferStatus,
       if (stripeConnectMode != null) 'stripeConnectMode': stripeConnectMode,
+      if (payoutHold) 'payoutHold': payoutHold,
+      if (payoutHoldReason != null) 'payoutHoldReason': payoutHoldReason,
+      if (payoutHoldAt != null) 'payoutHoldAt': Timestamp.fromDate(payoutHoldAt!),
+      if (refundedAmount != null) 'refundedAmount': refundedAmount,
+      if (refundedAt != null) 'refundedAt': Timestamp.fromDate(refundedAt!),
+      if (stripeRefundId != null) 'stripeRefundId': stripeRefundId,
+      if (restaurantReversedAmount != null) 'restaurantReversedAmount': restaurantReversedAmount,
+      if (restaurantTransferReversalId != null)
+        'restaurantTransferReversalId': restaurantTransferReversalId,
+      if (driverReversedAmount != null) 'driverReversedAmount': driverReversedAmount,
+      if (driverTransferReversalId != null) 'driverTransferReversalId': driverTransferReversalId,
     };
   }
 
@@ -231,6 +264,16 @@ class OrderModel {
       restaurantTransferStatus: data['restaurantTransferStatus']?.toString(),
       driverTransferStatus: data['driverTransferStatus']?.toString(),
       stripeConnectMode: data['stripeConnectMode']?.toString(),
+      payoutHold: data['payoutHold'] == true,
+      payoutHoldReason: data['payoutHoldReason']?.toString(),
+      payoutHoldAt: _parseOptionalDate(data['payoutHoldAt']),
+      refundedAmount: (data['refundedAmount'] as num?)?.toDouble(),
+      refundedAt: _parseOptionalDate(data['refundedAt']),
+      stripeRefundId: data['stripeRefundId']?.toString(),
+      restaurantReversedAmount: (data['restaurantReversedAmount'] as num?)?.toDouble(),
+      restaurantTransferReversalId: data['restaurantTransferReversalId']?.toString(),
+      driverReversedAmount: (data['driverReversedAmount'] as num?)?.toDouble(),
+      driverTransferReversalId: data['driverTransferReversalId']?.toString(),
     );
   }
 }
