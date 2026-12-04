@@ -22,6 +22,8 @@ class OrderModel {
   final String? stripePaymentIntentId;
   final String? promoCodeId;
   final double? discountAmount;
+  final String? promoFundedBy;
+  final String? promoTarget;
   final String? paymentStatus;
   final double? driverPayout;
   final bool driverPaid;
@@ -79,6 +81,8 @@ class OrderModel {
     this.stripePaymentIntentId,
     this.promoCodeId,
     this.discountAmount,
+    this.promoFundedBy,
+    this.promoTarget,
     this.paymentStatus,
     this.driverPayout,
     this.driverPaid = false,
@@ -167,6 +171,8 @@ class OrderModel {
       'stripePaymentIntentId': stripePaymentIntentId,
       'promoCodeId': promoCodeId,
       'discountAmount': discountAmount,
+      if (promoFundedBy != null) 'promoFundedBy': promoFundedBy,
+      if (promoTarget != null) 'promoTarget': promoTarget,
       'paymentStatus': paymentStatus,
       if (driverPayout != null) 'driverPayout': driverPayout,
       'driverPaid': driverPaid,
@@ -240,6 +246,8 @@ class OrderModel {
       stripePaymentIntentId: data['stripePaymentIntentId'],
       promoCodeId: data['promoCodeId'],
       discountAmount: (data['discountAmount'] as num?)?.toDouble(),
+      promoFundedBy: data['promoFundedBy']?.toString(),
+      promoTarget: data['promoTarget']?.toString(),
       paymentStatus: data['paymentStatus'],
       driverPayout: (data['driverPayout'] as num?)?.toDouble(),
       driverPaid: data['driverPaid'] == true,

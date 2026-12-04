@@ -100,10 +100,17 @@ class RestaurantFeeShareHelper {
     required double totalAmount,
     required double foodAmount,
     double deliveryFee = 0.0,
+    double? foodGrossAmount,
+    double discountAmount = 0.0,
+    String promoFundedBy = 'shared',
     required RestaurantFeeShareRule rule,
   }) {
     final safeTotal = roundCurrency(math.max(0.0, totalAmount));
-    if (safeTotal <= 0) {
+    final normalizedPromo = (promoFundedBy == 'openfood' || promoFundedBy == 'restaurant')
+        ? promoFundedBy
+        : 'shared';
+    final safeDiscount = roundCurrency(math.max(0.0, discountAmount));
+    if (safeTotal <= 0 && !(normalizedPromo == 'openfood' && ((foodGrossAmount ?? foodAmount) > 0 || deliveryFee > 0))) {
       return const FeeShareBreakdown(
         totalAmount: 0.0,
         foodAmount: 0.0,
@@ -119,7 +126,12 @@ class RestaurantFeeShareHelper {
       );
     }
 
-    final safeFood = roundCurrency(foodAmount.clamp(0.0, safeTotal));
+    final safeFood = normalizedPromo == 'openfood'
+        ? roundCurrency(math.max(0.0, foodAmount))
+        : roundCurrency(foodAmount.clamp(0.0, safeTotal));
+    final safeFoodGross = foodGrossAmount != null
+        ? roundCurrency(math.max(0.0, foodGrossAmount))
+        : roundCurrency(safeFood + safeDiscount);
     final safeDelivery = roundCurrency(math.max(0.0, deliveryFee));
     final serviceFees = roundCurrency(math.max(0.0, safeTotal - safeFood - safeDelivery));
 
@@ -128,10 +140,12 @@ class RestaurantFeeShareHelper {
     final percent = RestaurantFeeShareRule.sanitizePercent(rule.platformCommissionPercent);
     final fixed = RestaurantFeeShareRule.sanitizeFixed(rule.platformCommissionFixed);
 
-    final estimatedStripeFee = math.min(
-      safeTotal,
-      roundCurrency((safeTotal * stripeEeaPercent) + stripeEeaFixedFee),
-    );
+    final estimatedStripeFee = safeTotal > 0
+        ? math.min(
+            safeTotal,
+            roundCurrency((safeTotal * stripeEeaPercent) + stripeEeaFixedFee),
+          )
+        : 0.0;
 
     final double restaurantStripeFee;
     switch (stripeMode) {
@@ -149,23 +163,36 @@ class RestaurantFeeShareHelper {
 
     final double commissionAmount;
     final double baseRestaurant;
+    final double deliveryToRestaurant = rule.restaurantReceivesDeliveryFee ? safeDelivery : 0.0;
     if (mode == FeeShareModes.fullTotal) {
       commissionAmount = 0.0;
       baseRestaurant = safeTotal;
+    } else if (normalizedPromo == 'openfood' && safeDiscount > 0) {
+      commissionAmount = mode == FeeShareModes.commission
+          ? roundCurrency((safeFoodGross * (percent / 100.0)) + fixed)
+          : 0.0;
+      baseRestaurant = math.max(0.0, safeFoodGross - commissionAmount) + deliveryToRestaurant;
+    } else if (normalizedPromo == 'restaurant' && safeDiscount > 0) {
+      commissionAmount = mode == FeeShareModes.commission
+          ? roundCurrency((safeFoodGross * (percent / 100.0)) + fixed)
+          : 0.0;
+      baseRestaurant = math.max(0.0, safeFoodGross - commissionAmount - safeDiscount) + deliveryToRestaurant;
     } else {
       commissionAmount = mode == FeeShareModes.commission
           ? roundCurrency((safeFood * (percent / 100.0)) + fixed)
           : 0.0;
-      baseRestaurant = safeFood - commissionAmount + (rule.restaurantReceivesDeliveryFee ? safeDelivery : 0.0);
+      baseRestaurant = math.max(0.0, safeFood - commissionAmount) + deliveryToRestaurant;
     }
 
-    final restaurantTransferAmount = roundCurrency(
-      (baseRestaurant - restaurantStripeFee).clamp(0.0, safeTotal),
-    );
+    final restaurantTransferAmount = normalizedPromo == 'openfood'
+        ? roundCurrency(math.max(0.0, baseRestaurant - restaurantStripeFee))
+        : roundCurrency((baseRestaurant - restaurantStripeFee).clamp(0.0, safeTotal));
     final platformShareAmount = roundCurrency(safeTotal - restaurantTransferAmount);
     final driverDeliveryShare = (mode == FeeShareModes.fullTotal || rule.restaurantReceivesDeliveryFee)
         ? 0.0
-        : roundCurrency(math.min(platformShareAmount, safeDelivery));
+        : (normalizedPromo == 'openfood'
+            ? safeDelivery
+            : roundCurrency(math.min(math.max(0.0, platformShareAmount), safeDelivery)));
     final openFoodNetShare = roundCurrency(platformShareAmount - driverDeliveryShare);
 
     return FeeShareBreakdown(

@@ -401,9 +401,16 @@ class TaxDeclarationHelper {
       );
     }
 
-    final double discountAmount = roundCurrency(
-      math.min(foodGrossTtc, math.max(0.0, order.discountAmount ?? 0.0)),
-    );
+    final bool isDeliveryPromo = order.promoTarget == 'delivery_fee';
+    final String effectivePromoFundedBy = isDeliveryPromo
+        ? 'openfood'
+        : ((order.promoFundedBy == 'openfood' || order.promoFundedBy == 'restaurant')
+            ? order.promoFundedBy!
+            : 'shared');
+    final double rawDiscountAmount = roundCurrency(math.max(0.0, order.discountAmount ?? 0.0));
+    final double discountAmount = isDeliveryPromo
+        ? 0.0
+        : roundCurrency(math.min(foodGrossTtc, rawDiscountAmount));
     final double foodNetTtc = roundCurrency(math.max(0.0, foodGrossTtc - discountAmount));
 
     final Map<double, double> vatTtcByRate = {};
@@ -482,6 +489,9 @@ class TaxDeclarationHelper {
       totalAmount: order.totalAmount,
       foodAmount: foodNetTtc,
       deliveryFee: deliveryFeeTtc,
+      foodGrossAmount: foodGrossTtc,
+      discountAmount: rawDiscountAmount,
+      promoFundedBy: effectivePromoFundedBy,
       rule: rule,
     );
 
@@ -491,12 +501,14 @@ class TaxDeclarationHelper {
     final double commissionTtc;
     final double restaurantDeliveryTtc;
     final double platformServiceFeesTtc;
+    final double openFoodPromoSubsidy =
+        effectivePromoFundedBy == 'openfood' ? rawDiscountAmount : 0.0;
 
     if (order.restaurantAmount != null) {
       restaurantTransferAmount = roundCurrency(math.max(0.0, order.restaurantAmount!));
       platformShareAmount = order.platformShareAmount != null
-          ? roundCurrency(math.max(0.0, order.platformShareAmount!))
-          : roundCurrency(math.max(0.0, order.totalAmount - restaurantTransferAmount));
+          ? roundCurrency(order.platformShareAmount!)
+          : roundCurrency(order.totalAmount - restaurantTransferAmount);
       effectiveMode = (order.feeShareMode != null && FeeShareModes.all.contains(order.feeShareMode))
           ? order.feeShareMode!
           : rule.feeShareMode;
@@ -508,16 +520,18 @@ class TaxDeclarationHelper {
       } else if (effectiveMode == FeeShareModes.foodOnly) {
         commissionTtc = 0.0;
         restaurantDeliveryTtc = rule.restaurantReceivesDeliveryFee ? deliveryFeeTtc : 0.0;
-        platformServiceFeesTtc = serviceFeesTtc;
+        platformServiceFeesTtc = roundCurrency(serviceFeesTtc - openFoodPromoSubsidy);
       } else {
         restaurantDeliveryTtc = rule.restaurantReceivesDeliveryFee ? deliveryFeeTtc : 0.0;
+        final double promoFoodBase =
+            effectivePromoFundedBy == 'openfood' ? foodGrossTtc : foodNetTtc;
         commissionTtc = roundCurrency(
           math.max(
             0.0,
-            foodNetTtc + restaurantDeliveryTtc - restaurantTransferAmount - breakdown.restaurantStripeFee,
+            promoFoodBase + restaurantDeliveryTtc - restaurantTransferAmount - breakdown.restaurantStripeFee,
           ),
         );
-        platformServiceFeesTtc = serviceFeesTtc;
+        platformServiceFeesTtc = roundCurrency(serviceFeesTtc - openFoodPromoSubsidy);
       }
     } else {
       effectiveMode = rule.feeShareMode;
@@ -527,7 +541,9 @@ class TaxDeclarationHelper {
       restaurantDeliveryTtc = (effectiveMode == FeeShareModes.fullTotal || rule.restaurantReceivesDeliveryFee)
           ? deliveryFeeTtc
           : 0.0;
-      platformServiceFeesTtc = effectiveMode == FeeShareModes.fullTotal ? 0.0 : serviceFeesTtc;
+      platformServiceFeesTtc = effectiveMode == FeeShareModes.fullTotal
+          ? 0.0
+          : roundCurrency(serviceFeesTtc - openFoodPromoSubsidy);
     }
 
     final double driverPayout = (order.driverId != null && order.driverId!.trim().isNotEmpty)

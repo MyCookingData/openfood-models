@@ -1,5 +1,6 @@
 enum PromotionType { percentage, fixed }
 enum PromoTarget { cart_subtotal, selected_products, most_expensive, least_expensive, delivery_fee }
+enum PromoFundedBy { openfood, shared, restaurant }
 
 class PromoCodeModel {
   final String id;
@@ -22,6 +23,7 @@ class PromoCodeModel {
   final String? requiredRestaurantId;
   final List<String>? applicableProductIds;
   final PromoTarget discountTarget;
+  final PromoFundedBy fundedBy;
   final String? batchId;
   final DateTime createdAt;
 
@@ -46,9 +48,14 @@ class PromoCodeModel {
     this.requiredRestaurantId,
     this.applicableProductIds,
     this.discountTarget = PromoTarget.cart_subtotal,
+    this.fundedBy = PromoFundedBy.shared,
     this.batchId,
     DateTime? createdAt,
   }) : this.createdAt = createdAt ?? DateTime.now();
+
+  /// Retourne le payeur effectif : une remise sur les frais de livraison est toujours financée par OpenFood.
+  PromoFundedBy get effectiveFundedBy =>
+      discountTarget == PromoTarget.delivery_fee ? PromoFundedBy.openfood : fundedBy;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -71,6 +78,7 @@ class PromoCodeModel {
     'requiredRestaurantId': requiredRestaurantId,
     'applicableProductIds': applicableProductIds,
     'discountTarget': discountTarget.name,
+    'fundedBy': effectiveFundedBy.name,
     'batchId': batchId,
     'createdAt': createdAt.toIso8601String(),
   };
@@ -106,6 +114,10 @@ class PromoCodeModel {
       discountTarget: PromoTarget.values.firstWhere(
         (e) => e.name == json['discountTarget'],
         orElse: () => PromoTarget.cart_subtotal,
+      ),
+      fundedBy: PromoFundedBy.values.firstWhere(
+        (e) => e.name == json['fundedBy'],
+        orElse: () => PromoFundedBy.shared,
       ),
       batchId: json['batchId'],
       createdAt: json['createdAt'] != null
