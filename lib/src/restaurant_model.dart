@@ -23,6 +23,54 @@ class RestaurantModel {
   final double platformCommissionFixed;
   final String stripeFeeMode;
   final bool restaurantReceivesDeliveryFee;
+  final bool isDisabled;
+
+  static const String hiddenStatus = 'caché';
+
+  static const Set<String> _hiddenStatuses = <String>{
+    'caché',
+    'cache',
+    'desactive',
+    'désactivé',
+    'hidden',
+    'disabled',
+  };
+
+  static const Set<String> _capturedPaymentStatuses = <String>{
+    'captured',
+    'captured_manual_override',
+    'succeeded',
+  };
+
+  static bool isHiddenStatus(String? rawStatus) {
+    if (rawStatus == null) return false;
+    return _hiddenStatuses.contains(rawStatus.trim().toLowerCase());
+  }
+
+  static bool isHiddenMap(Map<String, dynamic>? data) {
+    if (data == null) return true;
+    if (data['isDisabled'] == true) return true;
+    return isHiddenStatus(data['status']?.toString());
+  }
+
+  static bool orderCountsAsSale(Map<String, dynamic> orderData) {
+    final int status = (orderData['status'] as num?)?.toInt() ?? 0;
+    if (status != 4) return true;
+    final String paymentStatus = (orderData['paymentStatus'] ?? '').toString().trim().toLowerCase();
+    return _capturedPaymentStatuses.contains(paymentStatus);
+  }
+
+  static int countSalesFromOrderMaps(Iterable<Map<String, dynamic>> orders) {
+    int count = 0;
+    for (final order in orders) {
+      if (orderCountsAsSale(order)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  bool get isVisibleToCustomers => !isDisabled && !isHiddenStatus(status);
 
   RestaurantModel({
     required this.id,
@@ -47,6 +95,7 @@ class RestaurantModel {
     this.platformCommissionFixed = 0.0,
     this.stripeFeeMode = StripeFeeModes.platform,
     this.restaurantReceivesDeliveryFee = false,
+    this.isDisabled = false,
   });
 
   RestaurantFeeShareRule get feeShareRule => RestaurantFeeShareRule(
@@ -80,6 +129,7 @@ class RestaurantModel {
     'platformCommissionFixed': RestaurantFeeShareRule.sanitizeFixed(platformCommissionFixed),
     'stripeFeeMode': RestaurantFeeShareRule.normalizeStripeFeeMode(stripeFeeMode),
     'restaurantReceivesDeliveryFee': restaurantReceivesDeliveryFee,
+    'isDisabled': isDisabled,
   };
 
   factory RestaurantModel.fromJson(Map<String, dynamic> json) {
@@ -106,12 +156,15 @@ class RestaurantModel {
       return null;
     }
 
+    final String parsedStatus = (json['status'] ?? 'actif').toString();
+    final bool parsedDisabled = json['isDisabled'] == true || isHiddenStatus(parsedStatus);
+
     return RestaurantModel(
       id: json['id'] ?? '',
       name: json['name'] ?? 'Restaurant Inconnu',
       imageUrl: json['imageUrl'] ?? '',
       rating: (json['rating'] as num?)?.toDouble() ?? 5.0,
-      status: json['status'] ?? 'actif',
+      status: parsedDisabled ? hiddenStatus : parsedStatus,
       type: json['type'] ?? '',
       zone: json['zone'] ?? '',
       lat: (json['lat'] as num?)?.toDouble() ?? 0.0,
@@ -129,6 +182,7 @@ class RestaurantModel {
       platformCommissionFixed: RestaurantFeeShareRule.sanitizeFixed(parseNumField(json['platformCommissionFixed'])),
       stripeFeeMode: RestaurantFeeShareRule.normalizeStripeFeeMode(json['stripeFeeMode']?.toString()),
       restaurantReceivesDeliveryFee: json['restaurantReceivesDeliveryFee'] == true,
+      isDisabled: parsedDisabled,
     );
   }
 }

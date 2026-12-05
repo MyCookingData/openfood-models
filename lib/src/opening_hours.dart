@@ -1,3 +1,5 @@
+import 'restaurant_model.dart';
+
 class DaySchedule {
   final bool isOpen;
   final String open;
@@ -180,6 +182,15 @@ class OpeningHoursHelper {
     String? manualStatus,
     DateTime? now,
   }) {
+    if (RestaurantModel.isHiddenStatus(manualStatus)) {
+      return const RestaurantOpenStatus(
+        isOpen: false,
+        shortStatus: 'Indisponible',
+        detailStatus: 'Restaurant désactivé',
+        nextChangeText: 'Indisponible actuellement',
+        isClosedForDay: true,
+      );
+    }
     if (manualStatus == 'inactif') {
       return const RestaurantOpenStatus(
         isOpen: false,
@@ -191,7 +202,7 @@ class OpeningHoursHelper {
     }
 
     if (openingHours == null || openingHours.isEmpty) {
-      final bool isActive = manualStatus != 'inactif';
+      final bool isActive = manualStatus != 'inactif' && !RestaurantModel.isHiddenStatus(manualStatus);
       return RestaurantOpenStatus(
         isOpen: isActive,
         shortStatus: isActive ? 'Ouvert' : 'Fermé',
