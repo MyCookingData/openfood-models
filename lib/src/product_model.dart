@@ -1,3 +1,5 @@
+import 'menu_formula_model.dart';
+
 class ProductModifierOption {
   String id;
   String name;
@@ -81,6 +83,7 @@ class ProductModel {
   final bool isAvailable; 
   final String? linkedInventoryItemId; // Si le produit entier dépend d'un seul item (ex: Coca Cola)
   final List<ProductModifierGroup> modifierGroups; // Les options pour les menus
+  final List<ProductMenuOptionConfig> menuConfigs; // Types de menus activés et prix réels éventuels
   final int? sortOrder;
 
   ProductModel({
@@ -97,6 +100,7 @@ class ProductModel {
     this.isAvailable = true,
     this.linkedInventoryItemId,
     this.modifierGroups = const [],
+    this.menuConfigs = const [],
     this.sortOrder,
   });
 
@@ -114,6 +118,7 @@ class ProductModel {
     'isAvailable': isAvailable,
     'linkedInventoryItemId': linkedInventoryItemId,
     'modifierGroups': modifierGroups.map((e) => e.toJson()).toList(),
+    'menuConfigs': menuConfigs.map((e) => e.toJson()).toList(),
     if (sortOrder != null) 'sortOrder': sortOrder,
   };
 
@@ -162,6 +167,11 @@ class ProductModel {
       isAvailable: json['isAvailable'] ?? true,
       linkedInventoryItemId: json['linkedInventoryItemId'],
       modifierGroups: mGroups,
+      menuConfigs: (json['menuConfigs'] as List<dynamic>?)
+              ?.whereType<Map>()
+              .map((e) => ProductMenuOptionConfig.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
       sortOrder: (json['sortOrder'] as num?)?.toInt() ?? (json['order'] as num?)?.toInt(),
     );
   }

@@ -1,3 +1,4 @@
+import 'menu_formula_model.dart';
 import 'restaurant_fee_share_helper.dart';
 
 class RestaurantModel {
@@ -24,6 +25,7 @@ class RestaurantModel {
   final String stripeFeeMode;
   final bool restaurantReceivesDeliveryFee;
   final bool isDisabled;
+  final List<MenuTypeModel> menuTypes;
 
   static const String hiddenStatus = 'caché';
 
@@ -96,6 +98,7 @@ class RestaurantModel {
     this.stripeFeeMode = StripeFeeModes.platform,
     this.restaurantReceivesDeliveryFee = false,
     this.isDisabled = false,
+    this.menuTypes = const [],
   });
 
   RestaurantFeeShareRule get feeShareRule => RestaurantFeeShareRule(
@@ -130,6 +133,7 @@ class RestaurantModel {
     'stripeFeeMode': RestaurantFeeShareRule.normalizeStripeFeeMode(stripeFeeMode),
     'restaurantReceivesDeliveryFee': restaurantReceivesDeliveryFee,
     'isDisabled': isDisabled,
+    'menuTypes': menuTypes.map((e) => e.toJson()).toList(),
   };
 
   factory RestaurantModel.fromJson(Map<String, dynamic> json) {
@@ -183,6 +187,11 @@ class RestaurantModel {
       stripeFeeMode: RestaurantFeeShareRule.normalizeStripeFeeMode(json['stripeFeeMode']?.toString()),
       restaurantReceivesDeliveryFee: json['restaurantReceivesDeliveryFee'] == true,
       isDisabled: parsedDisabled,
+      menuTypes: (json['menuTypes'] as List<dynamic>?)
+              ?.whereType<Map>()
+              .map((e) => MenuTypeModel.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
     );
   }
 }

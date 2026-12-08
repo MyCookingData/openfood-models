@@ -8,6 +8,7 @@ export 'src/category_model.dart';
 export 'src/inventory_item_model.dart';
 export 'src/order_model.dart';
 export 'src/product_model.dart';
+export 'src/menu_formula_model.dart';
 export 'src/promotion.dart';
 export 'src/carousel_model.dart';
 export 'src/restaurant_model.dart';
