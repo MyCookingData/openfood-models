@@ -58,6 +58,11 @@ class OrderModel {
   final String? restaurantTransferReversalId;
   final double? driverReversedAmount;
   final String? driverTransferReversalId;
+  final int reassignmentCount;
+  final DateTime? lastReassignedAt;
+  final String? lastReassignmentReason;
+  final bool lastReassignmentAfterPickup;
+  final List<Map<String, dynamic>> reassignmentHistory;
 
   OrderModel({
     required this.id,
@@ -117,7 +122,21 @@ class OrderModel {
     this.restaurantTransferReversalId,
     this.driverReversedAmount,
     this.driverTransferReversalId,
+    this.reassignmentCount = 0,
+    this.lastReassignedAt,
+    this.lastReassignmentReason,
+    this.lastReassignmentAfterPickup = false,
+    this.reassignmentHistory = const [],
   });
+
+  bool get isClickAndCollect =>
+      deliveryAddress == null ||
+      deliveryAddress!.trim().isEmpty ||
+      deliveryAddress!.trim().toLowerCase() == 'à emporter';
+
+  bool get hasAssignedDriver => driverId != null && driverId!.trim().isNotEmpty;
+
+  bool get isPickedUpByDriver => pickedUpAt != null;
 
   DateTime get restaurantTransferEligibleAt => (deliveredAt ?? createdAt).add(const Duration(days: 5));
 
@@ -213,6 +232,15 @@ class OrderModel {
         'restaurantTransferReversalId': restaurantTransferReversalId,
       if (driverReversedAmount != null) 'driverReversedAmount': driverReversedAmount,
       if (driverTransferReversalId != null) 'driverTransferReversalId': driverTransferReversalId,
+      if (reassignmentCount > 0) 'reassignmentCount': reassignmentCount,
+      if (lastReassignedAt != null)
+        'lastReassignedAt': Timestamp.fromDate(lastReassignedAt!),
+      if (lastReassignmentReason != null)
+        'lastReassignmentReason': lastReassignmentReason,
+      if (lastReassignmentAfterPickup)
+        'lastReassignmentAfterPickup': lastReassignmentAfterPickup,
+      if (reassignmentHistory.isNotEmpty)
+        'reassignmentHistory': reassignmentHistory,
     };
   }
 
@@ -220,6 +248,17 @@ class OrderModel {
     if (raw is Timestamp) return raw.toDate();
     if (raw is String && raw.isNotEmpty) return DateTime.tryParse(raw);
     return null;
+  }
+
+  static List<Map<String, dynamic>> _parseMapList(dynamic raw) {
+    if (raw is! List) return const [];
+    final result = <Map<String, dynamic>>[];
+    for (final entry in raw) {
+      if (entry is Map) {
+        result.add(Map<String, dynamic>.from(entry));
+      }
+    }
+    return result;
   }
 
   factory OrderModel.fromFirestore(DocumentSnapshot doc) {
@@ -282,6 +321,11 @@ class OrderModel {
       restaurantTransferReversalId: data['restaurantTransferReversalId']?.toString(),
       driverReversedAmount: (data['driverReversedAmount'] as num?)?.toDouble(),
       driverTransferReversalId: data['driverTransferReversalId']?.toString(),
+      reassignmentCount: (data['reassignmentCount'] as num?)?.toInt() ?? 0,
+      lastReassignedAt: _parseOptionalDate(data['lastReassignedAt']),
+      lastReassignmentReason: data['lastReassignmentReason']?.toString(),
+      lastReassignmentAfterPickup: data['lastReassignmentAfterPickup'] == true,
+      reassignmentHistory: _parseMapList(data['reassignmentHistory']),
     );
   }
 }
