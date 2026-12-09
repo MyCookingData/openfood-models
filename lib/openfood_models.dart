@@ -5,6 +5,7 @@ export 'src/analytics_event.dart';
 export 'src/app_user.dart';
 export 'src/cart_item.dart';
 export 'src/category_model.dart';
+export 'src/parent_category_model.dart';
 export 'src/inventory_item_model.dart';
 export 'src/inventory_sync_helper.dart';
 export 'src/order_model.dart';
