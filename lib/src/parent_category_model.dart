@@ -137,8 +137,19 @@ class AppParentCategoriesConfig {
 
 /// Résolution des catégories de plats associées à une catégorie mère du sélecteur de l'app.
 class ParentCategoryMatchHelper {
-  static String normalizeKey(String raw) =>
-      raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  static String normalizeKey(String raw) {
+    final lower = raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    if (lower.isEmpty) return '';
+    return lower
+        .replaceAll(RegExp(r'[àáâãä]'), 'a')
+        .replaceAll(RegExp(r'[éèêë]'), 'e')
+        .replaceAll(RegExp(r'[ìíîï]'), 'i')
+        .replaceAll(RegExp(r'[òóôõö]'), 'o')
+        .replaceAll(RegExp(r'[ùúûü]'), 'u')
+        .replaceAll('ç', 'c')
+        .replaceAll('œ', 'oe')
+        .replaceAll('æ', 'ae');
+  }
 
   static Set<String> matchingNormalizedDishCategories({
     AppParentCategory? parent,
@@ -155,7 +166,7 @@ class ParentCategoryMatchHelper {
       if (pIdNorm.isNotEmpty) result.add(pIdNorm);
 
       for (final cat in allDishCategories) {
-        if (cat.parentCategoryIds.contains(pid)) {
+        if (cat.parentCategoryIds.any((id) => normalizeKey(id) == pIdNorm)) {
           final cNameNorm = normalizeKey(cat.name);
           final cIdNorm = normalizeKey(cat.id);
           if (cNameNorm.isNotEmpty) result.add(cNameNorm);
@@ -190,13 +201,32 @@ class ParentCategoryMatchHelper {
     String? fallbackCategoryName,
     required List<CategoryModel> allDishCategories,
   }) {
-    final prodNorm = normalizeKey(productCategory);
-    if (prodNorm.isEmpty) return false;
+    return matchesProductCategories(
+      [productCategory],
+      parent: parent,
+      fallbackCategoryName: fallbackCategoryName,
+      allDishCategories: allDishCategories,
+    );
+  }
+
+  static bool matchesProductCategories(
+    Iterable<String> productCategoryCandidates, {
+    AppParentCategory? parent,
+    String? fallbackCategoryName,
+    required List<CategoryModel> allDishCategories,
+  }) {
     final allowed = matchingNormalizedDishCategories(
       parent: parent,
       fallbackCategoryName: fallbackCategoryName,
       allDishCategories: allDishCategories,
     );
-    return allowed.contains(prodNorm);
+    if (allowed.isEmpty) return false;
+    for (final candidate in productCategoryCandidates) {
+      final prodNorm = normalizeKey(candidate);
+      if (prodNorm.isNotEmpty && allowed.contains(prodNorm)) {
+        return true;
+      }
+    }
+    return false;
   }
 }
