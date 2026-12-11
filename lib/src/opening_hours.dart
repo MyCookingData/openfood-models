@@ -169,12 +169,23 @@ class OpeningHoursHelper {
     return p1;
   }
 
-  static bool _isTimeInSlot(int currentMin, int startMin, int endMin) {
+  static DaySchedule _parseSchedule(dynamic raw) {
+    if (raw is DaySchedule) return raw;
+    if (raw is Map<String, dynamic>) return DaySchedule.fromJson(raw);
+    if (raw is Map) return DaySchedule.fromJson(Map<String, dynamic>.from(raw));
+    return const DaySchedule(isOpen: false);
+  }
+
+  static bool _isTimeInTodaySlot(int currentMin, int startMin, int endMin) {
     if (endMin < startMin) {
-      // Crosses midnight (e.g. 18:00 to 02:00)
-      return currentMin >= startMin || currentMin < endMin;
+      // Crosses midnight into tomorrow (e.g. 18:00 to 02:00 today starts at 18:00)
+      return currentMin >= startMin;
     }
     return currentMin >= startMin && currentMin < endMin;
+  }
+
+  static bool _isTimeInOvernightContinuation(int currentMin, int startMin, int endMin) {
+    return endMin < startMin && currentMin < endMin;
   }
 
   static RestaurantOpenStatus getStatus(
@@ -211,13 +222,43 @@ class OpeningHoursHelper {
     }
 
     final currentDateTime = now ?? DateTime.now();
-    final todayKey = dayKeyFromWeekday(currentDateTime.weekday);
-    final todayRaw = openingHours[todayKey];
-    final DaySchedule todaySchedule = todayRaw is Map<String, dynamic>
-        ? DaySchedule.fromJson(todayRaw)
-        : (todayRaw is DaySchedule ? todayRaw : const DaySchedule(isOpen: false));
-
     final int nowMinutes = currentDateTime.hour * 60 + currentDateTime.minute;
+
+    // 1. Check overnight continuation from yesterday (e.g. Friday 18:30 -> 02:00 on Saturday 00:30)
+    final yesterdayWeekday = ((currentDateTime.weekday + 5) % 7) + 1;
+    final yesterdayKey = dayKeyFromWeekday(yesterdayWeekday);
+    final yesterdaySchedule = _parseSchedule(openingHours[yesterdayKey]);
+    if (yesterdaySchedule.isOpen) {
+      final yOpen1 = parseMinutes(yesterdaySchedule.open);
+      final yClose1 = parseMinutes(yesterdaySchedule.close);
+      if (yOpen1 != null && yClose1 != null && _isTimeInOvernightContinuation(nowMinutes, yOpen1, yClose1)) {
+        final closeStr = formatTimeDisplay(yesterdaySchedule.close);
+        return RestaurantOpenStatus(
+          isOpen: true,
+          shortStatus: 'Ouvert',
+          detailStatus: 'Ouvert · ferme à $closeStr',
+          nextChangeText: 'Ferme à $closeStr',
+        );
+      }
+
+      if (yesterdaySchedule.hasSecondSlot) {
+        final yOpen2 = parseMinutes(yesterdaySchedule.open2);
+        final yClose2 = parseMinutes(yesterdaySchedule.close2);
+        if (yOpen2 != null && yClose2 != null && _isTimeInOvernightContinuation(nowMinutes, yOpen2, yClose2)) {
+          final closeStr = formatTimeDisplay(yesterdaySchedule.close2);
+          return RestaurantOpenStatus(
+            isOpen: true,
+            shortStatus: 'Ouvert',
+            detailStatus: 'Ouvert · ferme à $closeStr',
+            nextChangeText: 'Ferme à $closeStr',
+          );
+        }
+      }
+    }
+
+    // 2. Check today's slots
+    final todayKey = dayKeyFromWeekday(currentDateTime.weekday);
+    final DaySchedule todaySchedule = _parseSchedule(openingHours[todayKey]);
 
     if (todaySchedule.isOpen) {
       final open1 = parseMinutes(todaySchedule.open);
@@ -227,7 +268,7 @@ class OpeningHoursHelper {
       final close2 = todaySchedule.hasSecondSlot ? parseMinutes(todaySchedule.close2) : null;
 
       // Check slot 1
-      if (open1 != null && close1 != null && _isTimeInSlot(nowMinutes, open1, close1)) {
+      if (open1 != null && close1 != null && _isTimeInTodaySlot(nowMinutes, open1, close1)) {
         final closeStr = formatTimeDisplay(todaySchedule.close);
         return RestaurantOpenStatus(
           isOpen: true,
@@ -238,7 +279,7 @@ class OpeningHoursHelper {
       }
 
       // Check slot 2
-      if (open2 != null && close2 != null && _isTimeInSlot(nowMinutes, open2, close2)) {
+      if (open2 != null && close2 != null && _isTimeInTodaySlot(nowMinutes, open2, close2)) {
         final closeStr = formatTimeDisplay(todaySchedule.close2);
         return RestaurantOpenStatus(
           isOpen: true,
@@ -274,10 +315,7 @@ class OpeningHoursHelper {
     for (int i = 1; i <= 7; i++) {
       final nextWeekday = ((currentDateTime.weekday - 1 + i) % 7) + 1;
       final nextDayKey = dayKeyFromWeekday(nextWeekday);
-      final nextRaw = openingHours[nextDayKey];
-      final nextSchedule = nextRaw is Map<String, dynamic>
-          ? DaySchedule.fromJson(nextRaw)
-          : (nextRaw is DaySchedule ? nextRaw : const DaySchedule(isOpen: false));
+      final nextSchedule = _parseSchedule(openingHours[nextDayKey]);
 
       if (nextSchedule.isOpen) {
         final openTime = formatTimeDisplay(nextSchedule.open);
