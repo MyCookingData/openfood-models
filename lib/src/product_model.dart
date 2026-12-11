@@ -84,6 +84,7 @@ class ProductModel {
   final String? linkedInventoryItemId; // Si le produit entier dépend d'un seul item (ex: Coca Cola)
   final List<ProductModifierGroup> modifierGroups; // Les options pour les menus
   final List<ProductMenuOptionConfig> menuConfigs; // Types de menus activés et prix réels éventuels
+  final bool menuOnly; // Si true, vendu uniquement en format menu (pas de "Seul à la carte")
   final int? sortOrder;
 
   ProductModel({
@@ -101,6 +102,7 @@ class ProductModel {
     this.linkedInventoryItemId,
     this.modifierGroups = const [],
     this.menuConfigs = const [],
+    this.menuOnly = false,
     this.sortOrder,
   });
 
@@ -119,6 +121,7 @@ class ProductModel {
     'linkedInventoryItemId': linkedInventoryItemId,
     'modifierGroups': modifierGroups.map((e) => e.toJson()).toList(),
     'menuConfigs': menuConfigs.map((e) => e.toJson()).toList(),
+    'menuOnly': menuOnly,
     if (sortOrder != null) 'sortOrder': sortOrder,
   };
 
@@ -172,6 +175,7 @@ class ProductModel {
               .map((e) => ProductMenuOptionConfig.fromJson(Map<String, dynamic>.from(e)))
               .toList() ??
           const [],
+      menuOnly: json['menuOnly'] == true,
       sortOrder: (json['sortOrder'] as num?)?.toInt() ?? (json['order'] as num?)?.toInt(),
     );
   }

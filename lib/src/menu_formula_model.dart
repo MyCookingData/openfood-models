@@ -242,3 +242,71 @@ class ProductMenuOptionConfig {
     );
   }
 }
+
+/// Résolution centralisée des formules de menu actives et du prix affiché TTC d'un produit.
+class ProductMenuHelper {
+  /// Retourne la liste ordonnée des déclinaisons de menu actives sur [product].
+  static List<({MenuTypeModel menuType, ProductMenuOptionConfig config})>
+      resolveActiveMenuChoices(
+    ProductModel product,
+    List<MenuTypeModel> restaurantMenuTypes,
+  ) {
+    final List<({MenuTypeModel menuType, ProductMenuOptionConfig config})>
+        choices = [];
+    for (final cfg in product.menuConfigs) {
+      if (!cfg.enabled) continue;
+      for (final mt in restaurantMenuTypes) {
+        if (mt.isActive && mt.id == cfg.menuTypeId) {
+          choices.add((menuType: mt, config: cfg));
+          break;
+        }
+      }
+    }
+    return choices;
+  }
+
+  /// Indique si le produit est effectivement vendu uniquement en menu (au moins 1 menu actif).
+  static bool isEffectivelyMenuOnly(
+    ProductModel product,
+    List<MenuTypeModel> restaurantMenuTypes,
+  ) {
+    return product.menuOnly &&
+        resolveActiveMenuChoices(product, restaurantMenuTypes).isNotEmpty;
+  }
+
+  /// Calcule le prix TTC à afficher sur les cartes (carte seul si autorisé, sinon tarif minimal en menu).
+  static double resolveDisplayPriceTTC(
+    ProductModel product,
+    List<MenuTypeModel> restaurantMenuTypes,
+  ) {
+    final double baseTTC = MenuTypeModel.round2(
+      product.priceHT * (1 + product.vatRate / 100),
+    );
+    if (!product.menuOnly) return baseTTC;
+
+    final choices = resolveActiveMenuChoices(product, restaurantMenuTypes);
+    if (choices.isNotEmpty) {
+      double? minMenuTTC;
+      for (final choice in choices) {
+        final menuTTC = choice.menuType.computeMenuPriceTTC(
+          baseTTC,
+          customMenuPriceTTC: choice.config.customMenuPriceTTC,
+        );
+        if (minMenuTTC == null || menuTTC < minMenuTTC) {
+          minMenuTTC = menuTTC;
+        }
+      }
+      return minMenuTTC ?? baseTTC;
+    }
+
+    // Repli avant chargement de restaurantMenuTypes : si un prix manuel TTC est défini, l'utiliser.
+    for (final cfg in product.menuConfigs) {
+      if (cfg.enabled &&
+          cfg.customMenuPriceTTC != null &&
+          cfg.customMenuPriceTTC! > 0) {
+        return MenuTypeModel.round2(cfg.customMenuPriceTTC!);
+      }
+    }
+    return baseTTC;
+  }
+}
