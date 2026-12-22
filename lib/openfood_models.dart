@@ -15,6 +15,7 @@ export 'src/menu_formula_model.dart';
 export 'src/promotion.dart';
 export 'src/carousel_model.dart';
 export 'src/restaurant_model.dart';
+export 'src/restaurant_plan_model.dart';
 export 'src/user_model.dart';
 export 'src/opening_hours.dart';
 export 'src/menu_order_helper.dart';
