@@ -6,6 +6,9 @@ class UserModel {
   final String? restaurantId;
   final String? phone;
   final String? stripeAccountId;
+  final DateTime? dateOfBirth;
+  final double? avgRating;
+  final int? ratingCount;
   final DateTime createdAt;
   final bool isActive;
 
@@ -17,6 +20,9 @@ class UserModel {
     this.restaurantId,
     this.phone,
     this.stripeAccountId,
+    this.dateOfBirth,
+    this.avgRating,
+    this.ratingCount,
     required this.createdAt,
     this.isActive = true,
   });
@@ -29,20 +35,25 @@ class UserModel {
     'restaurantId': restaurantId,
     'phone': phone,
     if (stripeAccountId != null) 'stripeAccountId': stripeAccountId,
+    if (dateOfBirth != null) 'dateOfBirth': dateOfBirth!.toIso8601String(),
+    if (avgRating != null) 'avgRating': avgRating,
+    if (ratingCount != null) 'ratingCount': ratingCount,
     'createdAt': createdAt.toIso8601String(),
     'isActive': isActive,
   };
 
-  factory UserModel.fromJson(Map<String, dynamic> json) {
-    DateTime parsedDate = DateTime.now();
-    if (json['createdAt'] != null) {
-      if (json['createdAt'] is String) {
-        parsedDate = DateTime.tryParse(json['createdAt']) ?? DateTime.now();
-      } else if (json['createdAt'].runtimeType.toString() == 'Timestamp') {
-        // Handle Firestore Timestamp if passed directly as json output
-        parsedDate = json['createdAt'].toDate();
-      }
+  static DateTime? _parseOptionalDate(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is DateTime) return raw;
+    if (raw is String && raw.trim().isNotEmpty) return DateTime.tryParse(raw.trim());
+    if (raw.runtimeType.toString() == 'Timestamp') {
+      return raw.toDate() as DateTime?;
     }
+    return null;
+  }
+
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    final parsedDate = _parseOptionalDate(json['createdAt']) ?? DateTime.now();
 
     return UserModel(
       id: json['id'] ?? '',
@@ -52,6 +63,9 @@ class UserModel {
       restaurantId: json['restaurantId'],
       phone: json['phone'],
       stripeAccountId: json['stripeAccountId']?.toString(),
+      dateOfBirth: _parseOptionalDate(json['dateOfBirth']),
+      avgRating: (json['avgRating'] as num?)?.toDouble(),
+      ratingCount: (json['ratingCount'] as num?)?.toInt(),
       createdAt: parsedDate,
       isActive: json['isActive'] ?? true,
     );

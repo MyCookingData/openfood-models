@@ -63,6 +63,10 @@ class OrderModel {
   final String? lastReassignmentReason;
   final bool lastReassignmentAfterPickup;
   final List<Map<String, dynamic>> reassignmentHistory;
+  final int? clientRating;
+  final int? driverRating;
+  final String? reviewComment;
+  final DateTime? reviewedAt;
 
   OrderModel({
     required this.id,
@@ -127,6 +131,10 @@ class OrderModel {
     this.lastReassignmentReason,
     this.lastReassignmentAfterPickup = false,
     this.reassignmentHistory = const [],
+    this.clientRating,
+    this.driverRating,
+    this.reviewComment,
+    this.reviewedAt,
   });
 
   bool get isClickAndCollect =>
@@ -241,6 +249,10 @@ class OrderModel {
         'lastReassignmentAfterPickup': lastReassignmentAfterPickup,
       if (reassignmentHistory.isNotEmpty)
         'reassignmentHistory': reassignmentHistory,
+      if (clientRating != null) 'clientRating': clientRating,
+      if (driverRating != null) 'driverRating': driverRating,
+      if (reviewComment != null) 'reviewComment': reviewComment,
+      if (reviewedAt != null) 'reviewedAt': Timestamp.fromDate(reviewedAt!),
     };
   }
 
@@ -326,6 +338,10 @@ class OrderModel {
       lastReassignmentReason: data['lastReassignmentReason']?.toString(),
       lastReassignmentAfterPickup: data['lastReassignmentAfterPickup'] == true,
       reassignmentHistory: _parseMapList(data['reassignmentHistory']),
+      clientRating: (data['clientRating'] as num?)?.toInt(),
+      driverRating: (data['driverRating'] as num?)?.toInt(),
+      reviewComment: data['reviewComment']?.toString(),
+      reviewedAt: _parseOptionalDate(data['reviewedAt']),
     );
   }
 }
