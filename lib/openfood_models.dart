@@ -23,3 +23,5 @@ export 'src/driver_payout_helper.dart';
 export 'src/restaurant_fee_share_helper.dart';
 export 'src/tax_declaration_helper.dart';
 export 'src/delivery_pricing_model.dart';
+export 'src/legal_documents_model.dart';
+export 'src/referral_model.dart';
