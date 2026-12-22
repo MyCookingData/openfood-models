@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum CarouselActionType { none, open_restaurant, open_product, open_url, open_promo_code }
 enum CarouselPlacement { home, restaurant }
+enum CarouselScheduleStatus { inactive, scheduled, active, expired }
 
 class CarouselModel {
   final String id;
@@ -23,6 +24,8 @@ class CarouselModel {
   final bool isActive;
   final int sortOrder;
 
+  final DateTime? validDateStart;
+  final DateTime? validDateEnd;
   final List<int>? validDaysOfWeek;
   final String? validTimeStart;
   final String? validTimeEnd;
@@ -50,6 +53,8 @@ class CarouselModel {
     this.placement = CarouselPlacement.home,
     this.isActive = true,
     this.sortOrder = 0,
+    this.validDateStart,
+    this.validDateEnd,
     this.validDaysOfWeek,
     this.validTimeStart,
     this.validTimeEnd,
@@ -59,6 +64,164 @@ class CarouselModel {
     this.maxTotalSpent,
     this.targetRestaurantId,
   });
+
+  static DateTime? parseCalendarDate(dynamic value) {
+    if (value == null) return null;
+    if (value is Timestamp) {
+      final d = value.toDate();
+      return DateTime(d.year, d.month, d.day);
+    }
+    if (value is DateTime) {
+      return DateTime(value.year, value.month, value.day);
+    }
+    if (value is String) {
+      final trimmed = value.trim();
+      if (trimmed.isEmpty) return null;
+      final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(trimmed);
+      if (match != null) {
+        final year = int.tryParse(match.group(1)!);
+        final month = int.tryParse(match.group(2)!);
+        final day = int.tryParse(match.group(3)!);
+        if (year != null && month != null && day != null) {
+          return DateTime(year, month, day);
+        }
+      }
+      final parsed = DateTime.tryParse(trimmed);
+      if (parsed != null) {
+        return DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    }
+    return null;
+  }
+
+  static String? formatCalendarDateIso(DateTime? date) {
+    if (date == null) return null;
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  static String formatCalendarDateFr(DateTime date) {
+    final d = date.day.toString().padLeft(2, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final y = date.year.toString().padLeft(4, '0');
+    return '$d/$m/$y';
+  }
+
+  static int? _parseTimeToMinutes(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    final parts = trimmed.split(':');
+    if (parts.length < 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    return hour * 60 + minute;
+  }
+
+  bool isWithinDateRange([DateTime? now]) {
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    if (validDateStart != null) {
+      final start = DateTime(
+        validDateStart!.year,
+        validDateStart!.month,
+        validDateStart!.day,
+      );
+      if (today.isBefore(start)) return false;
+    }
+    if (validDateEnd != null) {
+      final end = DateTime(
+        validDateEnd!.year,
+        validDateEnd!.month,
+        validDateEnd!.day,
+      );
+      if (today.isAfter(end)) return false;
+    }
+    return true;
+  }
+
+  bool isWithinSchedule([DateTime? now]) {
+    if (!isActive) return false;
+    final ref = now ?? DateTime.now();
+    if (!isWithinDateRange(ref)) return false;
+    if (validDaysOfWeek != null && validDaysOfWeek!.isNotEmpty) {
+      if (!validDaysOfWeek!.contains(ref.weekday)) return false;
+    }
+
+    final startMinutes = _parseTimeToMinutes(validTimeStart);
+    final endMinutes = _parseTimeToMinutes(validTimeEnd);
+    final currentMinutes = ref.hour * 60 + ref.minute;
+
+    if (startMinutes != null && endMinutes != null) {
+      if (startMinutes <= endMinutes) {
+        if (currentMinutes < startMinutes || currentMinutes > endMinutes) {
+          return false;
+        }
+      } else {
+        // Créneau chevauchant minuit (ex. 22:00 -> 02:00)
+        if (currentMinutes < startMinutes && currentMinutes > endMinutes) {
+          return false;
+        }
+      }
+    } else if (startMinutes != null) {
+      if (currentMinutes < startMinutes) return false;
+    } else if (endMinutes != null) {
+      if (currentMinutes > endMinutes) return false;
+    }
+
+    return true;
+  }
+
+  CarouselScheduleStatus scheduleStatus([DateTime? now]) {
+    if (!isActive) return CarouselScheduleStatus.inactive;
+    final ref = now ?? DateTime.now();
+    final today = DateTime(ref.year, ref.month, ref.day);
+    if (validDateStart != null) {
+      final start = DateTime(
+        validDateStart!.year,
+        validDateStart!.month,
+        validDateStart!.day,
+      );
+      if (today.isBefore(start)) return CarouselScheduleStatus.scheduled;
+    }
+    if (validDateEnd != null) {
+      final end = DateTime(
+        validDateEnd!.year,
+        validDateEnd!.month,
+        validDateEnd!.day,
+      );
+      if (today.isAfter(end)) return CarouselScheduleStatus.expired;
+    }
+    return CarouselScheduleStatus.active;
+  }
+
+  String? formattedDateRangeFr() {
+    if (validDateStart == null && validDateEnd == null) return null;
+    if (validDateStart != null && validDateEnd != null) {
+      final start = DateTime(
+        validDateStart!.year,
+        validDateStart!.month,
+        validDateStart!.day,
+      );
+      final end = DateTime(
+        validDateEnd!.year,
+        validDateEnd!.month,
+        validDateEnd!.day,
+      );
+      if (start == end) {
+        return 'Le ${formatCalendarDateFr(start)}';
+      }
+      return 'Du ${formatCalendarDateFr(start)} au ${formatCalendarDateFr(end)}';
+    }
+    if (validDateStart != null) {
+      return 'À partir du ${formatCalendarDateFr(validDateStart!)}';
+    }
+    return 'Jusqu\'au ${formatCalendarDateFr(validDateEnd!)}';
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -77,6 +240,8 @@ class CarouselModel {
         'placement': placement.name,
         'isActive': isActive,
         'sortOrder': sortOrder,
+        'validDateStart': formatCalendarDateIso(validDateStart),
+        'validDateEnd': formatCalendarDateIso(validDateEnd),
         'validDaysOfWeek': validDaysOfWeek,
         'validTimeStart': validTimeStart,
         'validTimeEnd': validTimeEnd,
@@ -114,6 +279,8 @@ class CarouselModel {
       ),
       isActive: json['isActive'] ?? true,
       sortOrder: json['sortOrder'] ?? 0,
+      validDateStart: parseCalendarDate(json['validDateStart']),
+      validDateEnd: parseCalendarDate(json['validDateEnd']),
       validDaysOfWeek: (json['validDaysOfWeek'] as List<dynamic>?)
           ?.map((e) => e as int)
           .toList(),
@@ -128,7 +295,7 @@ class CarouselModel {
   }
 
   factory CarouselModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final data = Map<String, dynamic>.from(doc.data() as Map<String, dynamic>);
     data['id'] = doc.id;
     return CarouselModel.fromJson(data);
   }
