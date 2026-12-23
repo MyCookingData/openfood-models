@@ -25,3 +25,4 @@ export 'src/tax_declaration_helper.dart';
 export 'src/delivery_pricing_model.dart';
 export 'src/legal_documents_model.dart';
 export 'src/referral_model.dart';
+export 'src/map_config_model.dart';
