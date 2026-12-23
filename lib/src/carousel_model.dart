@@ -13,6 +13,7 @@ class CarouselModel {
   final String chipText;
   final List<String> gradientColorsHex;
   final String ctaText;
+  final bool showCta;
   final bool isSponsored;
   final String? imageUrl;
   final String? logoUrl;
@@ -45,6 +46,7 @@ class CarouselModel {
     required this.chipText,
     required this.gradientColorsHex,
     required this.ctaText,
+    this.showCta = true,
     this.isSponsored = false,
     this.imageUrl,
     this.logoUrl,
@@ -223,6 +225,8 @@ class CarouselModel {
     return 'Jusqu\'au ${formatCalendarDateFr(validDateEnd!)}';
   }
 
+  bool get shouldDisplayCta => showCta && ctaText.trim().isNotEmpty;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'emoji': emoji,
@@ -232,6 +236,7 @@ class CarouselModel {
         'chipText': chipText,
         'gradientColorsHex': gradientColorsHex,
         'ctaText': ctaText,
+        'showCta': showCta,
         'isSponsored': isSponsored,
         'imageUrl': imageUrl,
         'logoUrl': logoUrl,
@@ -265,6 +270,7 @@ class CarouselModel {
               .toList() ??
           ['#1E8B3A', '#104A1F'],
       ctaText: json['ctaText'] ?? 'Découvrir',
+      showCta: json['showCta'] as bool? ?? true,
       isSponsored: json['isSponsored'] ?? false,
       imageUrl: json['imageUrl'],
       logoUrl: json['logoUrl'],
