@@ -216,6 +216,62 @@ class RestaurantModel {
 
   bool get effectiveFeaturedInApp => effectiveFeaturedInAppAt();
 
+  /// Si aucune formule spécifique n'est sélectionnée (`!hasAssignedPlan`) et que
+  /// [defaultPlan] est défini, retourne une copie de ce restaurant héritant de
+  /// tous les paramètres de la formule par défaut tout en conservant `planId: null`.
+  RestaurantModel withResolvedDefaultPlan(RestaurantPlanModel? defaultPlan) {
+    if (hasAssignedPlan || defaultPlan == null) return this;
+    final defaultRule = defaultPlan.feeShareRule;
+    return RestaurantModel(
+      id: id,
+      name: name,
+      imageUrl: imageUrl,
+      rating: rating,
+      status: status,
+      type: type,
+      zone: zone,
+      lat: lat,
+      lng: lng,
+      facebook: facebook,
+      instagram: instagram,
+      tiktok: tiktok,
+      freeDeliveryThreshold: freeDeliveryThreshold,
+      stripeAccountId: stripeAccountId,
+      openingHours: openingHours,
+      startingPrice: startingPrice,
+      categoryOrder: categoryOrder,
+      feeShareMode: defaultRule.feeShareMode,
+      platformCommissionPercent: defaultRule.platformCommissionPercent,
+      platformCommissionFixed: defaultRule.platformCommissionFixed,
+      stripeFeeMode: defaultRule.stripeFeeMode,
+      restaurantReceivesDeliveryFee: defaultRule.restaurantReceivesDeliveryFee,
+      menuTypes: menuTypes,
+      isDisabled: isDisabled,
+      planId: null,
+      planName: defaultPlan.name.trim(),
+      planBadgeLabel: defaultPlan.displayBadgeLabel,
+      planBadgeColor: RestaurantPlanHelper.normalizeColorHex(defaultPlan.badgeColorHex),
+      planBadgeIcon: RestaurantPlanHelper.normalizeIconKey(defaultPlan.badgeIconKey),
+      planSubscriptionPrice: defaultPlan.monthlySubscriptionPrice,
+      planBillingCycle: RestaurantPlanHelper.normalizeBillingCycle(defaultPlan.billingCycle),
+      planDurationType: PlanDurationTypes.infinite,
+      planStartedAt: planStartedAt,
+      planExpiresAt: null,
+      planHighlightPriority: defaultPlan.highlightPriority.clamp(0, 100),
+      planFeaturedInApp: defaultPlan.featuredInApp,
+      planCommunicationLevel: defaultPlan.communicationLevel.trim(),
+      planCommunicationPostsPerMonth: defaultPlan.communicationPostsPerMonth,
+      planCommunicationPushPerMonth: defaultPlan.communicationPushPerMonth,
+      planCommunicationDetails: defaultPlan.communicationDetails.trim(),
+      planCustomPerks: List<String>.from(defaultPlan.customPerks),
+      planFallbackFeeShareMode: defaultRule.feeShareMode,
+      planFallbackCommissionPercent: defaultRule.platformCommissionPercent,
+      planFallbackCommissionFixed: defaultRule.platformCommissionFixed,
+      planFallbackStripeFeeMode: defaultRule.stripeFeeMode,
+      planFallbackReceivesDeliveryFee: defaultRule.restaurantReceivesDeliveryFee,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,

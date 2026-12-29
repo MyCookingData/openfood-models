@@ -2,6 +2,7 @@ library openfood_models;
 
 export 'src/address_model.dart';
 export 'src/analytics_event.dart';
+export 'src/banner_analytics_model.dart';
 export 'src/app_user.dart';
 export 'src/cart_item.dart';
 export 'src/category_model.dart';

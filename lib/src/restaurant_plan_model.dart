@@ -203,6 +203,21 @@ class RestaurantPlanHelper {
     }
     return RestaurantFeeShareHelper.roundCurrency(safePrice);
   }
+
+  /// Résout la formule par défaut parmi [plans] :
+  /// priorité au premier palier actif avec `isDefault == true`,
+  /// sinon le premier palier avec `isDefault == true`, sinon `null`.
+  static RestaurantPlanModel? resolveDefaultPlan(
+    Iterable<RestaurantPlanModel> plans,
+  ) {
+    RestaurantPlanModel? fallbackInactive;
+    for (final plan in plans) {
+      if (!plan.isDefault) continue;
+      if (plan.isActive) return plan;
+      fallbackInactive ??= plan;
+    }
+    return fallbackInactive;
+  }
 }
 
 /// Configurable subscription tier/plan created and managed by administrators.

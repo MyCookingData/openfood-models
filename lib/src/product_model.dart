@@ -154,6 +154,7 @@ class ProductBadgeHelper {
     int score = 0;
     if (_hasEnabledMenu(p)) score += 100;
     if (p.isAvailable) score += 20;
+    if (p.isHomeFeatured) score += 15;
     if (p.isFeatured) score += 10;
     if (p.badgeText.trim().isNotEmpty) score += 5;
     if (p.image.trim().isNotEmpty) score += 2;
@@ -213,6 +214,157 @@ class ProductBadgeHelper {
 
     return result;
   }
+
+  /// Trie les plats mis en avant sur la page d'accueil de l'application
+  /// par `homeFeaturedOrder` croissant, puis par nom et identifiant.
+  static List<ProductModel> sortHomeFeaturedProducts(
+    Iterable<ProductModel> products,
+  ) {
+    final list = products.toList();
+    list.sort((a, b) {
+      final oa = a.homeFeaturedOrder ?? 999999;
+      final ob = b.homeFeaturedOrder ?? 999999;
+      if (oa != ob) return oa.compareTo(ob);
+      final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      if (nameCmp != 0) return nameCmp;
+      return a.id.compareTo(b.id);
+    });
+    return list;
+  }
+
+  /// Trie les plats mis en avant dans la page d'un restaurant
+  /// par `featuredOrder` croissant, puis par nom et identifiant.
+  static List<ProductModel> sortRestaurantFeaturedProducts(
+    Iterable<ProductModel> products,
+  ) {
+    final list = products.toList();
+    list.sort((a, b) {
+      final oa = a.featuredOrder ?? 999999;
+      final ob = b.featuredOrder ?? 999999;
+      if (oa != ob) return oa.compareTo(ob);
+      final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      if (nameCmp != 0) return nameCmp;
+      return a.id.compareTo(b.id);
+    });
+    return list;
+  }
+
+  /// Calcule le prochain `homeFeaturedOrder` à attribuer lors d'un ajout
+  /// sur la page d'accueil de l'application.
+  static int nextHomeFeaturedOrder(Iterable<ProductModel> homeFeaturedProducts) {
+    if (homeFeaturedProducts.isEmpty) return 0;
+    int? maxOrder;
+    for (final p in homeFeaturedProducts) {
+      final order = p.homeFeaturedOrder;
+      if (order != null) {
+        if (maxOrder == null || order > maxOrder) {
+          maxOrder = order;
+        }
+      }
+    }
+    return maxOrder != null ? maxOrder + 1 : homeFeaturedProducts.length;
+  }
+}
+
+/// Utilitaires purs pour les tags internes (ingrédients / stock) des produits :
+/// normalisation insensible à la casse et aux accents, parsing, filtrage et stats.
+class ProductTagHelper {
+  const ProductTagHelper._();
+
+  static String normalizeKey(String raw) {
+    final trimmed = raw.trim().replaceAll(RegExp(r'^#+'), '').trim();
+    final collapsed = trimmed.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    return ProductBadgeHelper._foldAccents(collapsed);
+  }
+
+  /// Nettoie et déduplique une liste de tags (insensible à la casse et aux accents)
+  /// tout en conservant la première écriture lisible.
+  static List<String> normalizeTags(Iterable<String> rawTags) {
+    final seenKeys = <String>{};
+    final result = <String>[];
+    for (final raw in rawTags) {
+      final cleaned = raw
+          .trim()
+          .replaceAll(RegExp(r'^#+'), '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (cleaned.isEmpty) continue;
+      final key = normalizeKey(cleaned);
+      if (key.isEmpty || !seenKeys.add(key)) continue;
+      result.add(cleaned);
+    }
+    return result;
+  }
+
+  /// Découpe une saisie libre sur `,`, `;`, `\n` ou `#`, puis normalise/déduplique.
+  static List<String> parseTagsInput(String rawInput) {
+    if (rawInput.trim().isEmpty) return const [];
+    final parts = rawInput.split(RegExp(r'[,;\n#]+'));
+    return normalizeTags(parts);
+  }
+
+  static bool productHasTag(ProductModel product, String tag) {
+    final targetKey = normalizeKey(tag);
+    if (targetKey.isEmpty) return false;
+    for (final t in product.tags) {
+      if (normalizeKey(t) == targetKey) return true;
+    }
+    return false;
+  }
+
+  /// Match partiel insensible à la casse et aux accents sur le nom du plat,
+  /// sa catégorie ou l'un de ses tags internes.
+  static bool productMatchesSearch(ProductModel product, String query) {
+    final q = normalizeKey(query);
+    if (q.isEmpty) return true;
+    if (normalizeKey(product.name).contains(q)) return true;
+    if (normalizeKey(product.category).contains(q)) return true;
+    for (final tag in product.tags) {
+      if (normalizeKey(tag).contains(q)) return true;
+    }
+    return false;
+  }
+
+  /// Retourne la liste triée alphabétiquement des tags distincts présents dans [products].
+  static List<String> collectDistinctTags(Iterable<ProductModel> products) {
+    final byKey = <String, String>{};
+    for (final product in products) {
+      for (final tag in normalizeTags(product.tags)) {
+        byKey.putIfAbsent(normalizeKey(tag), () => tag);
+      }
+    }
+    final list = byKey.values.toList();
+    list.sort((a, b) => normalizeKey(a).compareTo(normalizeKey(b)));
+    return list;
+  }
+
+  /// Calcule les compteurs total / en stock / rupture pour chaque tag distinct,
+  /// triés par nombre de plats décroissant puis alphabétiquement.
+  static List<({String tag, int totalCount, int availableCount, int outOfStockCount})>
+      summarizeTags(Iterable<ProductModel> products) {
+    final map = <String, ({String tag, int totalCount, int availableCount, int outOfStockCount})>{};
+    for (final product in products) {
+      final seenInProduct = <String>{};
+      for (final tag in normalizeTags(product.tags)) {
+        final key = normalizeKey(tag);
+        if (!seenInProduct.add(key)) continue;
+        final prev = map[key];
+        map[key] = (
+          tag: prev?.tag ?? tag,
+          totalCount: (prev?.totalCount ?? 0) + 1,
+          availableCount: (prev?.availableCount ?? 0) + (product.isAvailable ? 1 : 0),
+          outOfStockCount: (prev?.outOfStockCount ?? 0) + (product.isAvailable ? 0 : 1),
+        );
+      }
+    }
+    final summary = map.values.toList();
+    summary.sort((a, b) {
+      final countCmp = b.totalCount.compareTo(a.totalCount);
+      if (countCmp != 0) return countCmp;
+      return normalizeKey(a.tag).compareTo(normalizeKey(b.tag));
+    });
+    return summary;
+  }
 }
 
 class ProductModel {
@@ -231,13 +383,19 @@ class ProductModel {
   final String badgeColorHex;
   final String badgeTextColorHex;
 
-  // Mise en avant 100 % manuelle
+  // Mise en avant 100 % manuelle — page du restaurant (gérée par le restaurateur / admin)
   final bool isFeatured;
   final int? featuredOrder;
+
+  // Mise en avant 100 % manuelle — page d'accueil de l'app (gérée exclusivement par l'admin)
+  final bool isHomeFeatured;
+  final int? homeFeaturedOrder;
 
   // Gestion des stocks
   final bool isAvailable;
   final String? linkedInventoryItemId;
+  // Tags internes ingrédients / stock (ex : Saumon, Viande hachée) pour recherche & rupture rapide
+  final List<String> tags;
   final List<ProductModifierGroup> modifierGroups;
   final List<ProductMenuOptionConfig> menuConfigs;
   final bool menuOnly;
@@ -258,8 +416,11 @@ class ProductModel {
     this.badgeTextColorHex = '',
     this.isFeatured = false,
     this.featuredOrder,
+    this.isHomeFeatured = false,
+    this.homeFeaturedOrder,
     this.isAvailable = true,
     this.linkedInventoryItemId,
+    this.tags = const [],
     this.modifierGroups = const [],
     this.menuConfigs = const [],
     this.menuOnly = false,
@@ -284,9 +445,13 @@ class ProductModel {
     bool? isFeatured,
     int? featuredOrder,
     bool clearFeaturedOrder = false,
+    bool? isHomeFeatured,
+    int? homeFeaturedOrder,
+    bool clearHomeFeaturedOrder = false,
     bool? isAvailable,
     String? linkedInventoryItemId,
     bool clearLinkedInventoryItemId = false,
+    List<String>? tags,
     List<ProductModifierGroup>? modifierGroups,
     List<ProductMenuOptionConfig>? menuConfigs,
     bool? menuOnly,
@@ -309,10 +474,15 @@ class ProductModel {
       isFeatured: isFeatured ?? this.isFeatured,
       featuredOrder:
           clearFeaturedOrder ? null : (featuredOrder ?? this.featuredOrder),
+      isHomeFeatured: isHomeFeatured ?? this.isHomeFeatured,
+      homeFeaturedOrder: clearHomeFeaturedOrder
+          ? null
+          : (homeFeaturedOrder ?? this.homeFeaturedOrder),
       isAvailable: isAvailable ?? this.isAvailable,
       linkedInventoryItemId: clearLinkedInventoryItemId
           ? null
           : (linkedInventoryItemId ?? this.linkedInventoryItemId),
+      tags: tags != null ? ProductTagHelper.normalizeTags(tags) : this.tags,
       modifierGroups: modifierGroups ?? this.modifierGroups,
       menuConfigs: menuConfigs ?? this.menuConfigs,
       menuOnly: menuOnly ?? this.menuOnly,
@@ -341,8 +511,11 @@ class ProductModel {
         ),
         'isFeatured': isFeatured,
         if (featuredOrder != null) 'featuredOrder': featuredOrder,
+        'isHomeFeatured': isHomeFeatured,
+        if (homeFeaturedOrder != null) 'homeFeaturedOrder': homeFeaturedOrder,
         'isAvailable': isAvailable,
         'linkedInventoryItemId': linkedInventoryItemId,
+        'tags': ProductTagHelper.normalizeTags(tags),
         'modifierGroups': modifierGroups.map((e) => e.toJson()).toList(),
         'menuConfigs': menuConfigs.map((e) => e.toJson()).toList(),
         'menuOnly': menuOnly,
@@ -410,8 +583,17 @@ class ProductModel {
       ),
       isFeatured: json['isFeatured'] == true,
       featuredOrder: (json['featuredOrder'] as num?)?.toInt(),
+      isHomeFeatured: json['isHomeFeatured'] == true,
+      homeFeaturedOrder: (json['homeFeaturedOrder'] as num?)?.toInt(),
       isAvailable: json['isAvailable'] ?? true,
       linkedInventoryItemId: json['linkedInventoryItemId'],
+      tags: json['tags'] is List
+          ? ProductTagHelper.normalizeTags(
+              (json['tags'] as List).map((e) => e?.toString() ?? ''),
+            )
+          : (json['tags'] is String
+              ? ProductTagHelper.parseTagsInput(json['tags'] as String)
+              : const []),
       modifierGroups: mGroups,
       menuConfigs: (json['menuConfigs'] as List<dynamic>?)
               ?.whereType<Map>()
